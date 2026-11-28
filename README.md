@@ -92,18 +92,18 @@ Combate por turnos, sem grade de movimentação. A ordem das ações considera a
 | Gordot | 192 | 30 | 16 | 10 | 4 |
 | Lacaio | 45 | 0 | 18 | 4 | 8 |
 | Arqueiro | 35 | 0 | 21 | 2 | 10 |
-| Líder | 260 | 0 | 26 | 8 | 6 |
+| Líder | 190 | 0 | 30 | 8 | 6 |
 
 Os valores são provisórios e devem ser conferidos em `scripts/combate/banco_dados.gd`, fonte de referência para o balanceamento. O HP de Gordot inclui o bônus de 20% sobre sua vida base de 160.
 
-**Balanceamento (28/11):** o dano dos humanos subiu e o líder ganhou mais vida. Medido com o teste automático, 10 jogos por combate, com o bot usando habilidades e combo:
+**Balanceamento (28/11):** só o **dano de ataque** dos humanos foi aumentado (lacaio 12 → 18, arqueiro 14 → 21, líder 17 → 30); a vida de todos ficou igual. Medido com o teste automático, 10 jogos por combate, com o bot usando habilidades e combo:
 
 | Combate | Rodadas | Vida final média |
 |---|---|---|
-| Resgate (Spike sozinho) | 4 | Spike 43% |
-| Final (Spike e Gordot) | 6 | Spike 58%, Gordot 45% |
+| Resgate (Spike sozinho) | 4 | Spike 42% |
+| Final (Spike e Gordot) | 4 | Spike 61%, Gordot 62% (pior caso 33%) |
 
-Usando **só o ataque básico**, o resgate ainda é vencido, mas no limite (cerca de 15% de vida). O final é perdido: a luta contra o líder exige o especial, o combo ou as poções. Para repetir a medição: `Godot_v4.7.2-stable_win64_console.exe --headless --path . res://cenas/combate.tscn -- --autoteste`. Acrescente `--so-ataque` para simular quem só ataca. A linha `RESULTADO` mostra rodadas e vida final.
+Usando **só o ataque básico**, o resgate ainda é vencido, mas no limite (cerca de 14% de vida). O final é perdido: a luta contra o líder exige o especial, o combo ou as poções. Para repetir a medição: `Godot_v4.7.2-stable_win64_console.exe --headless --path . res://cenas/combate.tscn -- --autoteste`. Acrescente `--so-ataque` para simular quem só ataca. A linha `RESULTADO` mostra rodadas e vida final.
 
 ## Arte e animações
 

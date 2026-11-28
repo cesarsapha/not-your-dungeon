@@ -46,7 +46,7 @@ static func mercenario_arqueiro() -> DadosUnidade:
 	return d
 
 static func mercenario_lider() -> DadosUnidade:
-	var d := _unidade("Líder", false, 260, 0, 26, 8, 6, Color(0.55, 0.58, 0.65), Vector2(80, 125))
+	var d := _unidade("Líder", false, 190, 0, 30, 8, 6, Color(0.55, 0.58, 0.65), Vector2(80, 125))
 	d.nivel = 2
 	# Provisório: ainda não há sprite do líder (maça de duas mãos); usa o mercenário maior
 	d.textura = _textura("res://arte/inimigos/mercenario_chefe.png")
