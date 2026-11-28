@@ -38,6 +38,7 @@ A primeira fase apresenta cinco ambientes conectados, com exploração em perspe
 | 3 | Câmara dos cristais | Spike minera o cristal dourado; na terceira interação, uma flecha atinge o cristal e revela a invasão. |
 | 4 | Sala de resgate | Spike enfrenta um lacaio e um arqueiro, coleta a chave após a vitória e liberta Gordot. Após o diálogo, Gordot entra para a equipe e acompanha Spike. |
 | 5 | Sala final | Apresentação do líder e batalha de Spike e Gordot contra o líder, um lacaio e um arqueiro. |
+| Fim | Sala do trono | Spike e Gordot entregam o cristal dourado a Zork; diálogo e tela **Fase 1 concluída**, que volta à tela inicial. Perder qualquer combate permite tentar de novo. |
 
 ### Cenários
 
@@ -89,11 +90,20 @@ Combate por turnos, sem grade de movimentação. A ordem das ações considera a
 |---|---:|---:|---:|---:|---:|
 | Spike | 120 | 40 | 20 | 6 | 14 |
 | Gordot | 192 | 30 | 16 | 10 | 4 |
-| Lacaio | 45 | 0 | 12 | 4 | 8 |
-| Arqueiro | 35 | 0 | 14 | 2 | 10 |
-| Líder | 190 | 0 | 17 | 8 | 6 |
+| Lacaio | 45 | 0 | 18 | 4 | 8 |
+| Arqueiro | 35 | 0 | 21 | 2 | 10 |
+| Líder | 260 | 0 | 26 | 8 | 6 |
 
 Os valores são provisórios e devem ser conferidos em `scripts/combate/banco_dados.gd`, fonte de referência para o balanceamento. O HP de Gordot inclui o bônus de 20% sobre sua vida base de 160.
+
+**Balanceamento (28/11):** o dano dos humanos subiu e o líder ganhou mais vida. Medido com o teste automático, 10 jogos por combate, com o bot usando habilidades e combo:
+
+| Combate | Rodadas | Vida final média |
+|---|---|---|
+| Resgate (Spike sozinho) | 4 | Spike 43% |
+| Final (Spike e Gordot) | 6 | Spike 58%, Gordot 45% |
+
+Usando **só o ataque básico**, o resgate ainda é vencido, mas no limite (cerca de 15% de vida). O final é perdido: a luta contra o líder exige o especial, o combo ou as poções. Para repetir a medição: `Godot_v4.7.2-stable_win64_console.exe --headless --path . res://cenas/combate.tscn -- --autoteste`. Acrescente `--so-ataque` para simular quem só ataca. A linha `RESULTADO` mostra rodadas e vida final.
 
 ## Arte e animações
 

@@ -31,7 +31,7 @@ static func gordot() -> DadosUnidade:
 
 
 static func mercenario_lacaio(numero: int) -> DadosUnidade:
-	var d := _unidade("Lacaio %d" % numero, false, 45, 0, 12, 4, 8, Color(0.6, 0.45, 0.3), Vector2(55, 100))
+	var d := _unidade("Lacaio %d" % numero, false, 45, 0, 18, 4, 8, Color(0.6, 0.45, 0.3), Vector2(55, 100))
 	d.textura = _textura("res://arte/inimigos/mercenario.png")
 	d.animacoes = "res://arte/inimigos/mercenario_sprites"
 	d.tamanho = Vector2(150, 140)
@@ -39,14 +39,14 @@ static func mercenario_lacaio(numero: int) -> DadosUnidade:
 	return d
 
 static func mercenario_arqueiro() -> DadosUnidade:
-	var d := _unidade("Arqueiro", false, 35, 0, 14, 2, 10, Color(0.6, 0.45, 0.3), Vector2(150, 140))
+	var d := _unidade("Arqueiro", false, 35, 0, 21, 2, 10, Color(0.6, 0.45, 0.3), Vector2(150, 140))
 	d.textura = _textura("res://arte/inimigos/mercenario_arqueiro.png")
 	d.animacoes = "res://arte/inimigos/mercenario_arqueiro_sprites"
 	d.espelhar = true
 	return d
 
 static func mercenario_lider() -> DadosUnidade:
-	var d := _unidade("Líder", false, 190, 0, 17, 8, 6, Color(0.55, 0.58, 0.65), Vector2(80, 125))
+	var d := _unidade("Líder", false, 260, 0, 26, 8, 6, Color(0.55, 0.58, 0.65), Vector2(80, 125))
 	d.nivel = 2
 	# Provisório: ainda não há sprite do líder (maça de duas mãos); usa o mercenário maior
 	d.textura = _textura("res://arte/inimigos/mercenario_chefe.png")

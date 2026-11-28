@@ -1,4 +1,4 @@
-"""Gera as artes e os sprites dos itens coletáveis: picaretas e a chave das correntes.
+"""Gera as artes e os sprites dos itens coletáveis: picaretas, a chave das correntes e o cristal dourado.
 
 Picaretas: recortadas da picareta desenhada pela equipe (arte/sprites_originais/assets_cenario_2.png).
 A versão de ferro é a original; as outras trocam só a cor da cabeça (aço, ouro e cristal),
@@ -29,6 +29,7 @@ PX = 4                      # tamanho do pixel da arte dos assets
 
 FUNDO_ASSETS = (28, 32, 43)
 CAIXA_PICARETA = (580, 740, 732, 850)   # picareta deitada na folha de assets
+CAIXA_CRISTAL = (728, 258, 850, 410)    # cristal sobre a pedra na folha de assets
 CONTORNO = (18, 12, 10)
 
 # Rampa de cores da cabeça da picareta (do escuro ao claro) para cada material
@@ -81,6 +82,25 @@ def recolorir_cabeca(img, rampa):
     niveis = np.clip(((lum - lo) / max(hi - lo, 1) * len(rampa)).astype(int), 0, len(rampa) - 1)
     rampa = np.array(rampa, float)
     a[metal, :3] = rampa[niveis[metal]]
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
+def cristal_dourado():
+    """Cristal dos assets (ciano) repintado de dourado, como o cristal minerado na câmara."""
+    folha = Image.open(ASSETS).convert("RGB").crop(CAIXA_CRISTAL)
+    img = tirar_fundo(np.array(folha), FUNDO_ASSETS)
+    a = np.array(img).astype(float)
+    rgb = a[:, :, :3]
+    mx, mn = rgb.max(axis=2), rgb.min(axis=2)
+    sat = (mx - mn) / np.maximum(mx, 1)
+    azulado = rgb[:, :, 2] > rgb[:, :, 0] + 20
+    brilho_frio = (rgb[:, :, 2] > rgb[:, :, 0] + 8) & (rgb.min(axis=2) > 170)   # pontas quase brancas
+    ciano = (a[:, :, 3] > 0) & (((sat > 0.3) & azulado) | brilho_frio)
+    lum = rgb.max(axis=2)
+    rampa = np.array(MATERIAIS["ouro"], float)
+    lo, hi = np.percentile(lum[ciano], [5, 97])
+    niveis = np.clip(((lum - lo) / max(hi - lo, 1) * len(rampa)).astype(int), 0, len(rampa) - 1)
+    a[ciano, :3] = rampa[niveis[ciano]]
     return Image.fromarray(a.astype(np.uint8), "RGBA")
 
 
@@ -198,6 +218,7 @@ def gerar():
         img = original if rampa is None else recolorir_cabeca(original, rampa)
         salvar(f"picareta_{material}", img, previa)
     salvar("chave", chave(), previa)
+    salvar("cristal_dourado", cristal_dourado(), previa)
 
     # Prévia: uma linha por item, com os quadros de "chao" e "coleta"
     qw = max(m["quadro"][0] for _, _, m in previa)

@@ -261,7 +261,7 @@ func _finalizar(vitoria: bool) -> void:
 	lbl_menu.text = ""
 	lbl_turno.text = ""
 	lbl_mensagem.text = "VITÓRIA! O Mercenário Líder caiu." if vitoria else "DERROTA... os monstros caíram."
-	lbl_info.text = "Pressione Z para jogar de novo."
+	lbl_info.text = "Pressione Z para continuar." if vitoria else "Pressione Z para tentar de novo."
 	if encontro == "resgate" and vitoria:
 		lbl_mensagem.text = "VITÓRIA! Os mercenários deixaram uma chave."
 		lbl_info.text = "Pressione Z para retornar à sala de resgate."
@@ -269,7 +269,10 @@ func _finalizar(vitoria: bool) -> void:
 		if c.vivo:
 			c.tocar("vitoria")
 	if autoteste:
-		print("RESULTADO: %s em %d rodadas" % ["vitoria" if vitoria else "derrota", rodada])
+		var vidas := []
+		for m in monstros:
+			vidas.append("%s %d/%d" % [m.dados.nome, m.hp, m.hp_max])
+		print("RESULTADO: %s em %d rodadas (%s) [%s]" % ["vitoria" if vitoria else "derrota", rodada, encontro, ", ".join(vidas)])
 		get_tree().quit()
 
 
@@ -391,6 +394,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_tree().set_meta("resgate_vencido", true)
 				get_tree().remove_meta("encontro")
 				get_tree().change_scene_to_file("res://cenas/sala_resgate.tscn")
+			elif encontro == "final" and vitoria_obtida:
+				# Fim da primeira fase: volta à sala do trono para o encerramento
+				get_tree().set_meta("final_vencido", true)
+				get_tree().remove_meta("encontro")
+				get_tree().change_scene_to_file("res://cenas/encerramento.tscn")
 			else:
 				get_tree().reload_current_scene()
 		return
@@ -595,6 +603,9 @@ func _buscar_monstro(nome: String) -> Combatente:
 ## Usado só no --autoteste: Spike prepara o combo e Gordot o completa.
 func _acao_automatica(c: Combatente) -> Dictionary:
 	var alvo: Combatente = _vivos(inimigos)[0]
+	# --so-ataque: simula um jogador que só usa o ataque básico (pior caso do balanceamento)
+	if "--so-ataque" in OS.get_cmdline_user_args():
+		return {"tipo": "atacar", "alvo": alvo}
 	var preferida := "Impacto Colossal"
 	if c.dados.nome == "Spike":
 		preferida = "Investida Esmeralda"
