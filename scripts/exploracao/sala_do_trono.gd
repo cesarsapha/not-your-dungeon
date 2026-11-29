@@ -7,7 +7,7 @@ extends Node2D
 ## Teste automático: Godot --path . -- --autoteste   (faz o caminho todo sozinho)
 
 const CENARIO := "res://arte/cenarios/masmorra_1/sala_do_trono.png"
-const PROXIMA_CENA := "res://cenas/combate.tscn"
+const PROXIMA_CENA := "res://cenas/corredor.tscn"
 const DISTANCIA_CONVERSA := 150.0
 
 # Falas provisórias: ajustem o texto à vontade.
@@ -39,9 +39,13 @@ var img_retrato: TextureRect
 func _ready() -> void:
 	autoteste = "--autoteste" in OS.get_cmdline_user_args()
 	RenderingServer.set_default_clear_color(Color(0.04, 0.05, 0.07))   # laterais fora do cenário
+	# Começo da fase: o Spike ainda não tem a picareta do corredor
+	if get_tree().has_meta("picareta_coletada"):
+		get_tree().remove_meta("picareta_coletada")
 	_montar_cenario()
 	_montar_ui()
 	_atualizar_objetivo()
+	Sons.tocar_musica("sala_do_trono", 1.5)
 	if autoteste:
 		_teste_automatico()
 
@@ -165,6 +169,7 @@ func _iniciar_dialogo() -> void:
 
 func _proxima_fala() -> void:
 	fala += 1
+	Sons.tocar("dialogo_avancar", 0.0, 0.03)
 	if fala >= DIALOGO.size():
 		caixa.visible = false
 		jogador.bloqueado = false
@@ -192,6 +197,7 @@ func _sair() -> void:
 	jogador.bloqueado = true
 	if autoteste:
 		print("SALA DO TRONO: saiu pela escada")
+	Sons.tocar("escada", 0.0, 0.0)
 	var t := create_tween()
 	t.tween_property(self, "modulate", Color.BLACK, 0.5)
 	await t.finished

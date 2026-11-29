@@ -1,0 +1,25 @@
+{
+  "quadro": [
+    157,
+    226
+  ],
+  "pe": [
+    78,
+    218
+  ],
+  "altura_corpo": 146,
+  "animacoes": {
+    "chao": {
+      "linha": 0,
+      "quadros": 6,
+      "fps": 6,
+      "repete": true
+    },
+    "coleta": {
+      "linha": 1,
+      "quadros": 4,
+      "fps": 10,
+      "repete": false
+    }
+  }
+}

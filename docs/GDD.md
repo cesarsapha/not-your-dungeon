@@ -73,13 +73,13 @@ Os monstros têm **especialidades naturais** (combate físico, defesa, magia, ag
 
 | Masmorra | Gestalt (emoções) |
 |---|---|
-| 1 (Caverna Destruída) | Tristeza e fúria |
+| 1 (Abismo de Cristais) | Tristeza e fúria |
 | 2 | Ingenuidade e coragem |
 | 3 | Arrependimento e solitude |
 | 4 | Esperança, fúria e coragem |
 | 5 | Medo, superação e vingança |
 
-### Masmorra 1: Caverna Destruída
+### Masmorra 1: Abismo de Cristais
 
 | Fase | Conteúdo |
 |---|---|

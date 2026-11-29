@@ -1,6 +1,6 @@
 extends Node2D
-## Protótipo de combate por turnos (GDD: Fase 1, Tela 5).
-## Spike + Gordot contra 2 Mercenários Lacaios e o Mercenário Líder (chefe).
+## Combate por turnos da primeira fase.
+## Reutilizado na sala de resgate e no confronto final.
 ##
 ## Controles: setas navegam, Z confirma, X volta.
 ## Teste automático (sem jogador):  Godot --path . -- --autoteste   (acrescente --lento para ver em velocidade normal)
@@ -9,8 +9,25 @@ enum Estado { AGUARDANDO, MENU_ACAO, MENU_ESPECIAL, ESCOLHER_ALVO }
 
 signal acao_escolhida(acao: Dictionary)
 
-const POS_MONSTROS := [Vector2(430, 390), Vector2(260, 480)]
-const POS_INIMIGOS := [Vector2(820, 350), Vector2(1070, 440), Vector2(910, 510)]
+# Posições dos aliados durante o combate.
+const POS_MONSTROS := [
+	Vector2(390, 390),
+	Vector2(280, 490)
+]
+
+# Posições dos inimigos durante o combate.
+const POS_INIMIGOS := [
+	Vector2(850, 390),
+	Vector2(980, 470),
+	Vector2(790, 500)
+]
+# No confronto final, o líder ocupa a primeira linha, mais perto dos monstros.
+# A ordem corresponde a lacaio, líder e arqueiro no banco de dados.
+const POS_INIMIGOS_FINAL := [
+	Vector2(970, 345),
+	Vector2(755, 430),
+	Vector2(1000, 485)
+]
 const CURA_POCAO := 40
 
 var monstros: Array[Combatente] = []
@@ -28,7 +45,11 @@ var acao_pendente := {}
 var acoes_rodada: Array[Dictionary] = []
 var pocoes := 2
 var rodada := 0
+# O encontro é informado pela exploração através dos metadados da SceneTree.
+# Sem informação, mantém o combate final como teste independente.
+var encontro := "final"
 var batalha_chefe := true
+var vitoria_obtida := false
 var fim := false
 var autoteste := false
 
@@ -44,10 +65,17 @@ func _ready() -> void:
 	autoteste = "--autoteste" in OS.get_cmdline_user_args()
 	if autoteste and not "--lento" in OS.get_cmdline_user_args():
 		Engine.time_scale = 20.0
+	encontro = str(get_tree().get_meta("encontro", "final"))
+	batalha_chefe = encontro != "resgate"
 	_montar_fundo()
 	_montar_ui()
 	_criar_combatentes()
-	await _mensagem("Os mercenários avançam, liderados pelo Mercenário Líder!", 1.5)
+	Sons.tocar("inicio_combate", 0.0, 0.0)
+	Sons.tocar_musica("combate", 0.6)
+	if encontro == "resgate":
+		await _mensagem("Os mercenários impedem o resgate de Gordot!", 1.5)
+	else:
+		await _mensagem("Os mercenários avançam, liderados pelo Mercenário Líder!", 1.5)
 	_loop_combate()
 
 
@@ -77,7 +105,7 @@ func _loop_combate() -> void:
 				return
 
 
-## Gordot sempre age primeiro; os outros seguem a velocidade.
+## Spike sempre age primeiro; os outros seguem a velocidade.
 func _ordem_turnos() -> Array[Combatente]:
 	var todos: Array[Combatente] = []
 	todos.assign(_vivos(monstros) + _vivos(inimigos))
@@ -118,21 +146,23 @@ func _turno_inimigo(c: Combatente) -> void:
 				alvo = m
 	if not c.dados.habilidades.is_empty() and randf() < 0.35:
 		var h: Habilidade = c.dados.habilidades[0]
-		await _golpe(c, alvo, h.multiplicador, h.nome)
+		await _golpe(c, alvo, h.multiplicador, h.nome, "ataque", h.som, h.som_impacto)
 	else:
-		await _golpe(c, alvo, 1.0, "Ataque")
+		await _golpe(c, alvo, 1.0, "Ataque", "ataque", c.dados.som_ataque)
 
 
 func _executar(c: Combatente, acao: Dictionary) -> void:
 	match acao.tipo:
 		"atacar":
-			await _golpe(c, acao.alvo, 1.0, "Ataque")
+			await _golpe(c, acao.alvo, 1.0, "Ataque", "ataque", c.dados.som_ataque)
 		"defender":
 			c.defendendo = true
+			Sons.tocar("defender")
 			c.tocar("defesa")
 			await _mensagem("%s se defende (recebe metade do dano)." % c.dados.nome)
 		"item":
 			pocoes -= 1
+			Sons.tocar("pocao", 0.0, 0.0)
 			await c.tocar("item")
 			var curado: int = acao.alvo.curar(CURA_POCAO)
 			_numero_flutuante(acao.alvo, "+%d" % curado, Color.LIME_GREEN)
@@ -144,34 +174,49 @@ func _executar(c: Combatente, acao: Dictionary) -> void:
 			if h.provocar_turnos > 0 and h.multiplicador <= 0.0:
 				# só provoca, sem dano
 				c.provocando = h.provocar_turnos
+				Sons.tocar(h.som)
+				Sons.tocar("provocar")
 				await c.tocar("habilidade")
 				acoes_rodada.append({"unidade": c.dados.nome, "habilidade": h.nome})
 				await _mensagem("%s usa %s e atrai os ataques inimigos!" % [c.dados.nome, h.nome])
 				return
 			var lista: Array = _vivos(inimigos) if h.alvo_todos else [acao.alvo]
+			# o som da habilidade toca uma vez; os golpes seguintes só têm o impacto
+			var som_uso := h.som
 			for alvo: Combatente in lista:
-				await _golpe(c, alvo, h.multiplicador, h.nome, h.animacao)
+				await _golpe(c, alvo, h.multiplicador, h.nome, h.animacao, som_uso, h.som_impacto)
+				som_uso = ""
 				if alvo.vivo and h.veneno_turnos > 0:
 					alvo.veneno_turnos = h.veneno_turnos
 					alvo.veneno_dano = h.veneno_dano
 					alvo.queue_redraw()
 					await _mensagem("%s foi envenenado!" % alvo.dados.nome, 0.7)
 			if h.provocar_turnos > 0:
-				# golpe que também provoca (ex.: Investida Esmeralda do Spike)
+				# golpe que também provoca (ex.: Impacto Colossal do Gordot)
 				c.provocando = h.provocar_turnos
+				Sons.tocar("provocar")
 				await _mensagem("%s atrai os ataques inimigos para si!" % c.dados.nome, 0.8)
 			acoes_rodada.append({"unidade": c.dados.nome, "habilidade": h.nome})
 			await _checar_combo(c, h)
 
 
-func _golpe(atacante: Combatente, alvo: Combatente, multiplicador: float, nome_golpe: String, animacao := "ataque") -> void:
+func _golpe(atacante: Combatente, alvo: Combatente, multiplicador: float, nome_golpe: String, animacao := "ataque", som := "", som_impacto := "impacto") -> void:
+	Sons.tocar(som)
 	await atacante.animar_ataque(alvo.position, animacao)
 	var dano := alvo.receber_dano(_calcular_dano(atacante.dados.ataque * multiplicador, alvo))
+	_som_dano(alvo, som_impacto)
 	_numero_flutuante(alvo, str(dano), Color.ORANGE)
 	_atualizar_status()
 	await _mensagem("%s usa %s em %s: %d de dano!" % [atacante.dados.nome, nome_golpe, alvo.dados.nome, dano])
 	if not alvo.vivo:
 		await _mensagem("%s foi derrotado!" % alvo.dados.nome, 0.8)
+
+
+## Som de quem levou o golpe: bloqueio se estava defendendo; queda se foi derrotado.
+func _som_dano(alvo: Combatente, som_impacto: String) -> void:
+	Sons.tocar("bloqueio" if alvo.defendendo else som_impacto)
+	if not alvo.vivo:
+		Sons.tocar("derrotado")
 
 
 func _calcular_dano(poder: float, alvo: Combatente) -> int:
@@ -192,12 +237,15 @@ func _checar_combo(c: Combatente, h: Habilidade) -> void:
 			continue
 		acoes_rodada.clear()
 		lbl_combo.text = "COMBO! %s" % combo.nome.to_upper()
-		await _mensagem("%s e %s unem forças!" % [parceiro.dados.nome, c.dados.nome], 1.2)
+		Sons.tocar("combo", 0.0, 0.0)
+		await _mensagem("%s e %s unem forças!" % [parceiro.dados.nome, c.dados.nome], 0.55)
 		var poder := (c.dados.ataque + parceiro.dados.ataque) * combo.multiplicador
 		var atingidos := _vivos(inimigos)
 		for alvo in atingidos:
 			var dano := alvo.receber_dano(_calcular_dano(poder, alvo))
 			_numero_flutuante(alvo, str(dano), Color.VIOLET)
+			if not alvo.vivo:
+				Sons.tocar("derrotado")
 		_atualizar_status()
 		await _mensagem("O combo atinge todos os inimigos!", 1.2)
 		for alvo in atingidos:
@@ -211,6 +259,9 @@ func _aplicar_veneno(c: Combatente) -> void:
 		return
 	c.veneno_turnos -= 1
 	var dano := c.receber_dano(c.veneno_dano, true)
+	Sons.tocar("veneno")
+	if not c.vivo:
+		Sons.tocar("derrotado")
 	_numero_flutuante(c, str(dano), Color.GREEN_YELLOW)
 	_atualizar_status()
 	await _mensagem("%s sofre %d de dano do veneno." % [c.dados.nome, dano], 0.7)
@@ -230,16 +281,25 @@ func _checar_fim() -> bool:
 
 func _finalizar(vitoria: bool) -> void:
 	fim = true
+	vitoria_obtida = vitoria
 	estado = Estado.AGUARDANDO
 	lbl_menu.text = ""
 	lbl_turno.text = ""
 	lbl_mensagem.text = "VITÓRIA! O Mercenário Líder caiu." if vitoria else "DERROTA... os monstros caíram."
-	lbl_info.text = "Pressione Z para jogar de novo."
+	lbl_info.text = "Pressione Z para continuar." if vitoria else "Pressione Z para tentar de novo."
+	if encontro == "resgate" and vitoria:
+		lbl_mensagem.text = "VITÓRIA! Os mercenários deixaram uma chave."
+		lbl_info.text = "Pressione Z para retornar à sala de resgate."
+	Sons.parar_musica(0.4)
+	Sons.tocar("vitoria" if vitoria else "derrota", 0.0, 0.0)
 	for c in (monstros if vitoria else inimigos):
 		if c.vivo:
 			c.tocar("vitoria")
 	if autoteste:
-		print("RESULTADO: %s em %d rodadas" % ["vitoria" if vitoria else "derrota", rodada])
+		var vidas := []
+		for m in monstros:
+			vidas.append("%s %d/%d" % [m.dados.nome, m.hp, m.hp_max])
+		print("RESULTADO: %s em %d rodadas (%s) [%s]" % ["vitoria" if vitoria else "derrota", rodada, encontro, ", ".join(vidas)])
 		get_tree().quit()
 
 
@@ -284,8 +344,9 @@ func _confirmar_menu() -> void:
 	if estado == Estado.MENU_ESPECIAL:
 		var h: Habilidade = atual.dados.habilidades[indice]
 		if atual.sp < h.custo_sp:
-			lbl_info.text = "SP insuficiente para %s!" % h.nome
+			_erro("SP insuficiente para %s!" % h.nome)
 			return
+		Sons.tocar("menu_confirmar", 0.0, 0.0)
 		acao_pendente = {"tipo": "habilidade", "habilidade": h}
 		if h.alvo_todos or (h.provocar_turnos > 0 and h.multiplicador <= 0.0):
 			_emitir(acao_pendente)
@@ -293,6 +354,9 @@ func _confirmar_menu() -> void:
 			_escolher_alvo(_vivos(inimigos))
 		return
 
+	# Fugir ainda não é permitido em nenhum encontro: esse caso toca só o som de erro
+	if not (indice == 3 and pocoes <= 0) and indice != 4:
+		Sons.tocar("menu_confirmar", 0.0, 0.0)
 	match indice:
 		0:
 			acao_pendente = {"tipo": "atacar"}
@@ -306,13 +370,20 @@ func _confirmar_menu() -> void:
 			_abrir_menu(nomes, Estado.MENU_ESPECIAL)
 		3:
 			if pocoes <= 0:
-				lbl_info.text = "Não há mais poções!"
+				_erro("Não há mais poções!")
 				return
 			acao_pendente = {"tipo": "item"}
 			_escolher_alvo(_vivos(monstros))
 		4:
 			if batalha_chefe:
-				lbl_info.text = "Não é possível fugir de uma batalha contra chefe!"
+				_erro("Não é possível fugir de uma batalha contra chefe!")
+			else:
+				_erro("Não é possível fugir durante o resgate!")
+
+
+func _erro(texto: String) -> void:
+	lbl_info.text = texto
+	Sons.tocar("menu_erro", 0.0, 0.0)
 
 
 func _escolher_alvo(lista: Array[Combatente]) -> void:
@@ -353,33 +424,52 @@ func _emitir(acao: Dictionary) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if fim:
 		if event.is_action_pressed("confirmar"):
-			get_tree().reload_current_scene()
+			Sons.tocar("menu_confirmar", 0.0, 0.0)
+			# Registra a vitória antes de retornar à exploração.
+			# A SceneTree permanece viva durante as trocas de cena.
+			if encontro == "resgate" and vitoria_obtida:
+				get_tree().set_meta("resgate_vencido", true)
+				get_tree().remove_meta("encontro")
+				get_tree().change_scene_to_file("res://cenas/sala_resgate.tscn")
+			elif encontro == "final" and vitoria_obtida:
+				# Combate do chefe (reservado para a Fase 1.5): por enquanto volta ao menu
+				get_tree().remove_meta("encontro")
+				get_tree().change_scene_to_file("res://cenas/tela_inicial.tscn")
+			else:
+				get_tree().reload_current_scene()
 		return
 
 	match estado:
 		Estado.MENU_ACAO, Estado.MENU_ESPECIAL:
 			if _direcao(event, "ui_up", KEY_W):
 				indice = posmod(indice - 1, opcoes.size())
+				Sons.tocar("menu_mover", 0.0, 0.0)
 				_desenhar_menu()
 			elif _direcao(event, "ui_down", KEY_S):
 				indice = posmod(indice + 1, opcoes.size())
+				Sons.tocar("menu_mover", 0.0, 0.0)
 				_desenhar_menu()
 			elif event.is_action_pressed("confirmar"):
 				_confirmar_menu()
 			elif event.is_action_pressed("voltar") and estado == Estado.MENU_ESPECIAL:
+				Sons.tocar("menu_voltar", 0.0, 0.0)
 				_menu_principal()
 		Estado.ESCOLHER_ALVO:
 			if _direcao(event, "ui_left", KEY_A) or _direcao(event, "ui_up", KEY_W):
 				indice_alvo = posmod(indice_alvo - 1, alvos.size())
+				Sons.tocar("menu_mover", 0.0, 0.0)
 				_marcar_alvo()
 			elif _direcao(event, "ui_right", KEY_D) or _direcao(event, "ui_down", KEY_S):
 				indice_alvo = posmod(indice_alvo + 1, alvos.size())
+				Sons.tocar("menu_mover", 0.0, 0.0)
 				_marcar_alvo()
 			elif event.is_action_pressed("confirmar"):
 				acao_pendente["alvo"] = alvos[indice_alvo]
+				Sons.tocar("menu_confirmar", 0.0, 0.0)
 				_limpar_selecao()
 				_emitir(acao_pendente)
 			elif event.is_action_pressed("voltar"):
+				Sons.tocar("menu_voltar", 0.0, 0.0)
 				_limpar_selecao()
 				_menu_principal()
 
@@ -387,37 +477,78 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- Montagem
 
 func _criar_combatentes() -> void:
-	var dados_monstros := [BancoDados.spike(), BancoDados.gordot()]
+	# Spike luta sozinho no resgate; Gordot entra na equipe no confronto final.
+	var dados_monstros: Array[DadosUnidade] = [BancoDados.spike()]
+	var dados_inimigos: Array[DadosUnidade] = []
+
+	if encontro == "resgate":
+		# GDD, Fase 1.1 Tela 4: primeiro combate contra dois mercenários básicos
+		dados_inimigos.assign([
+			BancoDados.mercenario_lacaio(1),
+			BancoDados.mercenario_lacaio(2)
+		])
+	else:
+		dados_monstros.append(BancoDados.gordot())
+		dados_inimigos.assign([
+			BancoDados.mercenario_lacaio(1),
+			BancoDados.mercenario_lider(),
+			BancoDados.mercenario_arqueiro()
+		])
+
 	for i in dados_monstros.size():
 		monstros.append(_novo_combatente(dados_monstros[i], POS_MONSTROS[i]))
-	var dados_inimigos := [BancoDados.mercenario_lacaio(1), BancoDados.mercenario_lider(), BancoDados.mercenario_lacaio(2)]
 	for i in dados_inimigos.size():
-		inimigos.append(_novo_combatente(dados_inimigos[i], POS_INIMIGOS[i]))
+		var pos: Vector2 = POS_INIMIGOS[i] if encontro == "resgate" else POS_INIMIGOS_FINAL[i]
+		inimigos.append(_novo_combatente(dados_inimigos[i], pos))
 	_atualizar_status()
 
 
+# Cria uma unidade e posiciona no campo de batalha.
 func _novo_combatente(d: DadosUnidade, pos: Vector2) -> Combatente:
 	var c := Combatente.new()
 	c.position = pos
+
+	# Mantém a escala aprovada para os combatentes comuns.
+	# O líder é maior para destacar sua presença no confronto final.
+	var escala_visual := 1.1 if d.nome == "Líder" else 0.8
+	c.scale = Vector2(escala_visual, escala_visual)
+
 	add_child(c)
 	c.configurar(d)
+
 	return c
 
 
+# Seleciona a imagem de acordo com o encontro.
+func _caminho_fundo() -> String:
+	if encontro == "resgate":
+		return "res://arte/cenarios/masmorra_1/sala_resgate.png"
+	return "res://arte/cenarios/masmorra_1/sala_final.png"
+
+
 func _montar_fundo() -> void:
-	var caminho := "res://arte/cenarios/masmorra_1/fundo_combate.png"
+	var caminho := _caminho_fundo()
+
 	if ResourceLoader.exists(caminho):
 		var fundo := Sprite2D.new()
 		fundo.texture = load(caminho)
 		fundo.centered = false
-		fundo.scale = Vector2(1280.0, 720.0) / fundo.texture.get_size()
-		add_child(fundo)
+
+		# Amplia o cenário para preencher toda a largura
+		# da tela durante o combate.
+		var escala := 1280.0 / fundo.texture.get_width()
+
+		fundo.scale = Vector2(escala, escala)
+
+		# Desloca o cenário para destacar o chão da sala.
+		fundo.position = Vector2(0, -180)
+
+		add_child(fundo)	
 
 
 func _draw() -> void:
-	if not ResourceLoader.exists("res://arte/cenarios/masmorra_1/fundo_combate.png"):
-		draw_rect(Rect2(0, 0, 1280, 720), Color(0.07, 0.05, 0.09))
-		draw_rect(Rect2(0, 260, 1280, 280), Color(0.13, 0.11, 0.15))
+	# Fundo provisório caso a imagem não exista.
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.07, 0.05, 0.09))
 
 
 func _montar_ui() -> void:
@@ -476,6 +607,7 @@ func _atualizar_dica_combo() -> void:
 		for a in acoes_rodada:
 			if a.unidade == combo.primeiro_unidade and a.habilidade == combo.primeiro_habilidade:
 				lbl_combo.text = "COMBO PRONTO: use %s!" % combo.segundo_habilidade
+				Sons.tocar("combo_pronto", 0.0, 0.0)
 
 
 func _mensagem(texto: String, duracao := 0.9) -> void:
@@ -513,10 +645,13 @@ func _buscar_monstro(nome: String) -> Combatente:
 	return null
 
 
-## Usado só no --autoteste: Gordot prepara o combo e Spike o completa.
+## Usado só no --autoteste: Spike prepara o combo e Gordot o completa.
 func _acao_automatica(c: Combatente) -> Dictionary:
 	var alvo: Combatente = _vivos(inimigos)[0]
-	var preferida := "Investida Relâmpago"
+	# --so-ataque: simula um jogador que só usa o ataque básico (pior caso do balanceamento)
+	if "--so-ataque" in OS.get_cmdline_user_args():
+		return {"tipo": "atacar", "alvo": alvo}
+	var preferida := "Impacto Colossal"
 	if c.dados.nome == "Spike":
 		preferida = "Investida Esmeralda"
 	for h in c.dados.habilidades:
