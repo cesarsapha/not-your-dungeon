@@ -395,10 +395,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_tree().remove_meta("encontro")
 				get_tree().change_scene_to_file("res://cenas/sala_resgate.tscn")
 			elif encontro == "final" and vitoria_obtida:
-				# Fim da primeira fase: volta à sala do trono para o encerramento
-				get_tree().set_meta("final_vencido", true)
+				# Combate do chefe (reservado para a Fase 1.5): por enquanto volta ao menu
 				get_tree().remove_meta("encontro")
-				get_tree().change_scene_to_file("res://cenas/encerramento.tscn")
+				get_tree().change_scene_to_file("res://cenas/tela_inicial.tscn")
 			else:
 				get_tree().reload_current_scene()
 		return
@@ -439,9 +438,10 @@ func _criar_combatentes() -> void:
 	var dados_inimigos: Array[DadosUnidade] = []
 
 	if encontro == "resgate":
+		# GDD, Fase 1.1 Tela 4: primeiro combate contra dois mercenários básicos
 		dados_inimigos.assign([
 			BancoDados.mercenario_lacaio(1),
-			BancoDados.mercenario_arqueiro()
+			BancoDados.mercenario_lacaio(2)
 		])
 	else:
 		dados_monstros.append(BancoDados.gordot())

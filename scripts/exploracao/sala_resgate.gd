@@ -13,7 +13,9 @@ const MOSTRAR_COLISAO := false
 const DISTANCIA_CHAVE := 55.0
 const DISTANCIA_GORDOT := 90.0
 # A última sala possui uma cena própria para apresentar o chefe.
-const PROXIMA_CENA := "res://cenas/sala_final.tscn"
+# Fim da Fase 1.1 (GDD): depois de libertar o Gordot, os dois seguem para a próxima área.
+# A sala final (cenas/sala_final.tscn) fica guardada para a Fase 1.5.
+const PROXIMA_CENA := "res://cenas/fase_concluida.tscn"
 const TRANSICAO = preload("res://scripts/exploracao/transicao_combate.gd")
 const VELOCIDADE_GORDOT := 185.0
 const PASSO_RASTRO := 12.0
@@ -228,7 +230,7 @@ func _iniciar_combate() -> void:
 
 	# Mostra os invasores durante a introdução, antes da troca de cena.
 	TRANSICAO.criar_pose(self, "res://arte/inimigos/mercenario_sprites", 100.0, _coordenada(Vector2(580, 465)), true)
-	TRANSICAO.criar_pose(self, "res://arte/inimigos/mercenario_arqueiro_sprites", 100.0, _coordenada(Vector2(850, 470)), true)
+	TRANSICAO.criar_pose(self, "res://arte/inimigos/mercenario_sprites", 100.0, _coordenada(Vector2(850, 470)), true)
 	await TRANSICAO.executar(self, "EMBOSCADA!")
 	get_tree().change_scene_to_file("res://cenas/combate.tscn")
 
@@ -313,7 +315,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif not get_tree().get_meta("gordot_recrutado", false) and get_tree().get_meta("chave_coletada", false) and jogador.position.distance_to(ponto_resgate) <= DISTANCIA_GORDOT:
 		_libertar_gordot()
 	elif get_tree().get_meta("gordot_recrutado", false) and jogador.position.distance_to(ponto_saida) <= 55.0:
-		# Avança para a cena que apresenta o confronto final.
+		# Fim da Fase 1.1: segue para a tela de conclusão.
 		if ResourceLoader.exists(PROXIMA_CENA):
 			jogador.bloqueado = true
 			var erro := get_tree().change_scene_to_file(PROXIMA_CENA)

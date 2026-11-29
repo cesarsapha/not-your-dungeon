@@ -1,3 +1,5 @@
+# Reservada para a Fase 1.5 (Câmara principal, GDD): o jogo atual não passa por aqui.
+# No GDD essa luta é de Spike, Gordot e Thyr contra o chefe, um básico e um atirador.
 extends Node2D
 ## Quinta tela da primeira fase: apresentação do líder dos mercenários.
 ## A exploração anterior termina aqui; esta sala introduz o combate final.

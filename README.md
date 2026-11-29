@@ -4,7 +4,7 @@
 
 RPG tático por turnos em 2D, desenvolvido em **Godot**, no qual o jogador controla monstros que lutam contra as inquisições humanas e buscam recuperar a liberdade de escolher seu próprio destino.
 
-Projeto acadêmico em desenvolvimento. A versão atual concentra-se na primeira fase da masmorra Caverna Destruída. O GDD descreve também as funcionalidades planejadas para o jogo completo.
+Projeto acadêmico em desenvolvimento. A versão atual concentra-se na **Fase 1.1 ("A invasão começa")** da primeira masmorra, o **Abismo de Cristais**. O GDD descreve também as funcionalidades planejadas para o jogo completo.
 
 ## Como executar
 
@@ -29,16 +29,17 @@ O jogo abre na **tela inicial**, com o logo sobre a sala do trono escurecida, to
 - Para escolher: setas, W/S ou o mouse. Para confirmar: Z, Enter ou clique.
 - Código em [`scripts/menu/tela_inicial.gd`](scripts/menu/tela_inicial.gd).
 
-A primeira fase apresenta cinco ambientes conectados, com exploração em perspectiva superior 3/4, cenários em pixel art, diálogos com retratos e combates em telas próprias.
+A Fase 1.1 apresenta quatro ambientes conectados, seguindo o GDD, com exploração em perspectiva superior 3/4, cenários em pixel art, diálogos com retratos e combates em telas próprias.
 
 | Tela | Cenário | Acontecimento |
 |---|---|---|
 | 1 | Sala do trono | Zork ordena que Spike colete cristais. |
-| 2 | Corredor | Exploração e passagem para a câmara dos cristais. |
+| 2 | Corredor | Spike encontra a picareta ([Z] para pegar); a saída só libera depois de pegá-la. |
 | 3 | Câmara dos cristais | Spike minera o cristal dourado; na terceira interação, uma flecha atinge o cristal e revela a invasão. |
-| 4 | Sala de resgate | Spike enfrenta um lacaio e um arqueiro, coleta a chave após a vitória e liberta Gordot. Após o diálogo, Gordot entra para a equipe e acompanha Spike. |
-| 5 | Sala final | Apresentação do líder e batalha de Spike e Gordot contra o líder, um lacaio e um arqueiro. |
-| Fim | Sala do trono | Spike e Gordot entregam o cristal dourado a Zork; diálogo e tela **Fase 1 concluída**, que volta à tela inicial. Perder qualquer combate permite tentar de novo. |
+| 4 | Sala de resgate | Spike enfrenta **dois mercenários básicos** (primeiro combate), coleta a chave após a vitória e liberta Gordot. Após o diálogo, Gordot entra para a equipe e acompanha Spike. |
+| Fim | — | Saindo da sala de resgate com o Gordot, aparece a tela **Fase 1.1 concluída**, com um resumo e o aviso da Fase 1.2 (em desenvolvimento); Z volta à tela inicial. Perder o combate permite tentar de novo. |
+
+A **sala final** e o combate contra o chefe, o lacaio e o arqueiro continuam no projeto, mas desligados: pelo GDD, essa luta é a da **Fase 1.5 (Câmara principal)**, com Spike, Gordot e Thyr.
 
 ### Cenários
 
@@ -96,14 +97,14 @@ Combate por turnos, sem grade de movimentação. A ordem das ações considera a
 
 Os valores são provisórios e devem ser conferidos em `scripts/combate/banco_dados.gd`, fonte de referência para o balanceamento. O HP de Gordot inclui o bônus de 20% sobre sua vida base de 160.
 
-**Balanceamento (28/11):** só o **dano de ataque** dos humanos foi aumentado (lacaio 12 → 18, arqueiro 14 → 21, líder 17 → 30); a vida de todos ficou igual. Medido com o teste automático, 10 jogos por combate, com o bot usando habilidades e combo:
+**Balanceamento (29/11):** só o **dano de ataque** dos humanos foi aumentado (lacaio 12 → 18, arqueiro 14 → 21, líder 17 → 30); a vida de todos ficou igual. Medido com o teste automático, 10 jogos por combate, com o bot usando habilidades e combo:
 
 | Combate | Rodadas | Vida final média |
 |---|---|---|
-| Resgate (Spike sozinho) | 4 | Spike 42% |
-| Final (Spike e Gordot) | 4 | Spike 61%, Gordot 62% (pior caso 33%) |
+| Resgate (Spike contra dois lacaios) | 4 | Spike 50% |
+| Chefe, reservado para a Fase 1.5 (Spike e Gordot) | 4 | Spike 61%, Gordot 62% (pior caso 33%) |
 
-Usando **só o ataque básico**, o resgate ainda é vencido, mas no limite (cerca de 14% de vida). O final é perdido: a luta contra o líder exige o especial, o combo ou as poções. Para repetir a medição: `Godot_v4.7.2-stable_win64_console.exe --headless --path . res://cenas/combate.tscn -- --autoteste`. Acrescente `--so-ataque` para simular quem só ataca. A linha `RESULTADO` mostra rodadas e vida final.
+Usando **só o ataque básico**, o resgate ainda é vencido, mas no limite (cerca de 12% de vida), e a luta contra o chefe é perdida. Para repetir a medição: `Godot_v4.7.2-stable_win64_console.exe --headless --path . res://cenas/combate.tscn -- --autoteste`. Acrescente `--so-ataque` para simular quem só ataca. A linha `RESULTADO` mostra rodadas e vida final.
 
 ## Arte e animações
 
@@ -135,7 +136,8 @@ Os nomes seguem o padrão `<personagem>_combate1.png`, `<personagem>_combate2.pn
 | `scripts/exploracao/corredor.gd` | Exploração e transição |
 | `scripts/exploracao/camara_cristais.gd` | Mineração e emboscada |
 | `scripts/exploracao/sala_resgate.gd` | Primeiro encontro, chave, diálogo e recrutamento |
-| `scripts/exploracao/sala_final.gd` | Apresentação do chefe e início do confronto final |
+| `scripts/exploracao/sala_final.gd` | Apresentação do chefe (reservada para a Fase 1.5; fora do fluxo atual) |
+| `scripts/exploracao/fase_concluida.gd` | Tela de fim da Fase 1.1 |
 | `scripts/exploracao/transicao_combate.gd` | Efeito visual reutilizável de entrada em batalha |
 | `scripts/comum/folha_sprites.gd` | Carregamento das animações |
 | `ferramentas/importar_sprites.py` | Processamento dos sprites |
