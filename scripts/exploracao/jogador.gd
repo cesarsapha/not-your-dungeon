@@ -5,6 +5,8 @@ extends Node2D
 ## Andar para a esquerda reaproveita o lado direito espelhado (flip_h), como no documento de sprites.
 
 const VELOCIDADE := 170.0
+## Intervalo entre os sons de passo, em segundos.
+const INTERVALO_PASSO := 0.3
 
 @export var folha := "res://arte/personagens/monstros/spike_sprites"
 @export var altura := 110.0
@@ -19,6 +21,7 @@ var entrada_simulada := Vector2.ZERO
 var anim: AnimatedSprite2D
 var _olhando := "frente"
 var _tempo := 0.0
+var _proximo_passo := 0.0
 
 
 func _ready() -> void:
@@ -42,7 +45,12 @@ func _process(delta: float) -> void:
 	var v := Vector2.ZERO if bloqueado else _direcao()
 	if v == Vector2.ZERO:
 		_parar()
+		_proximo_passo = 0.0   # ao voltar a andar, o primeiro passo soa na hora
 		return
+	_proximo_passo -= delta
+	if _proximo_passo <= 0.0:
+		Sons.tocar("passo", -4.0, 0.08)
+		_proximo_passo = INTERVALO_PASSO
 	position = (position + v * VELOCIDADE * delta).clamp(limites.position, limites.end)
 	_tempo += delta
 	if absf(v.x) > absf(v.y):

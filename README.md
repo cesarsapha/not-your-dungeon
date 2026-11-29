@@ -103,7 +103,7 @@ Rascunhos visuais da primeira fase do projeto. **Atenção:** nesta versão o Sp
 | `arte/referencias/` | Imagens de referência de cada personagem e do cenário |
 | `arte/sprites_originais/` | Folhas de sprites originais da equipe (fonte) |
 | `arte/personagens/npcs/` | Vendedor e animal de carga |
-| `ferramentas/` | Script que importa as folhas de sprites |
+| `ferramentas/` | Scripts que importam as folhas de sprites e geram os efeitos sonoros e as músicas |
 | `scripts/comum/` | Código compartilhado (montagem das animações) |
 | `scripts/exploracao/` | Exploração: jogador e sala do trono |
 | `animacoes/` | Sprite sheets e arquivos de animação |
@@ -136,6 +136,7 @@ Feito em **Godot 4.7.2**. Para jogar, abra a Godot, clique em **Importar**, sele
 | `scripts/exploracao/sala_do_trono.gd` | Sala do trono: cenário, Zork, diálogo e saída |
 | `scripts/exploracao/jogador.gd` | Movimentação do jogador (setas/WASD) |
 | `scripts/comum/folha_sprites.gd` | Monta as animações a partir de `<nome>_sprites.png/.json` |
+| `scripts/comum/sons.gd` | Autoload `Sons`: efeitos sonoros (`Sons.tocar("impacto")`) e música (`Sons.tocar_musica("combate")`) |
 
 **Teste automático** (faz a sala do trono e a batalha inteira sozinho e mostra o resultado no terminal):
 
@@ -144,6 +145,45 @@ Godot_v4.7.2-stable_win64_console.exe --headless --path . -- --autoteste
 ```
 
 Para ver a batalha automática em velocidade normal, com as animações, abra direto o combate e acrescente `--lento`: `Godot_v4.7.2-stable_win64_console.exe --path . res://cenas/combate.tscn -- --autoteste --lento`.
+
+## Efeitos sonoros
+
+Os sons ficam em [`audio/sfx/`](audio/sfx/) e passam pelo bus **SFX** (`default_bus_layout.tres`). Os atuais são **provisórios**: foram sintetizados por [`ferramentas/gerar_sfx.py`](ferramentas/gerar_sfx.py) (sem arquivos de terceiros, então não há questão de licença). Para trocar um som, coloque o novo `.wav` com o **mesmo nome** e abra a Godot. Para gerar de novo: `python ferramentas/gerar_sfx.py` (ou só alguns: `python ferramentas/gerar_sfx.py passo combo`).
+
+Um nome com variações numeradas (`passo_1.wav`, `passo_2.wav`...) é chamado sem o número (`Sons.tocar("passo")`), e uma das variações é sorteada a cada vez.
+
+| Som | Quando toca |
+|---|---|
+| `passo_1..4` | Andando na exploração |
+| `dialogo_avancar` | Cada fala do diálogo |
+| `escada` | Saindo da sala do trono pela escada |
+| `menu_mover`, `menu_confirmar`, `menu_voltar`, `menu_erro` | Menus do combate (erro: sem SP, sem poção, não pode fugir) |
+| `inicio_combate` | Começo da batalha |
+| `ataque_cimitarra`, `ataque_tronco`, `ataque_espada` | Ataque básico do Spike, do Gordot e dos mercenários |
+| `impacto`, `impacto_forte` | Golpe acertando (forte: habilidades) |
+| `defender`, `bloqueio` | Escolher Defender / levar golpe defendendo |
+| `investida_esmeralda`, `investida_relampago`, `golpe_maca` | Habilidades do Spike, do Gordot e do Líder |
+| `provocar` | Spike atraindo os ataques |
+| `pocao` | Usar Poção |
+| `veneno` | Dano de veneno no começo do turno |
+| `combo_pronto`, `combo` | Aviso de combo disponível / Investida Dupla |
+| `derrotado` | Personagem derrotado |
+| `vitoria`, `derrota` | Vinheta curta no fim da batalha |
+
+O som de cada personagem e habilidade é configurado em `banco_dados.gd` (`som_ataque` da unidade; `som` e `som_impacto` da habilidade).
+
+## Trilha sonora
+
+As músicas ficam em [`audio/musica/`](audio/musica/) e passam pelo bus **Musica**, um pouco mais baixas que os efeitos. São **provisórias**: compostas e sintetizadas por [`ferramentas/gerar_musica.py`](ferramentas/gerar_musica.py) (as notas estão escritas no próprio script). Para gerar de novo: `python ferramentas/gerar_musica.py`.
+
+| Faixa | Onde toca | Clima |
+|---|---|---|
+| `sala_do_trono` | Sala do trono | Ré menor, 84 BPM: órgão, cravo, flauta e tímpano (45 s em loop) |
+| `combate` | Batalha (para no fim, antes da vinheta de vitória/derrota) | Lá menor, 150 BPM: baixo pulsado, melodia chiptune e bateria (38 s em loop) |
+
+- A troca de faixa é suave (fade) e a música não reinicia ao trocar de cena se for a mesma: `Sons.tocar_musica("combate")`, `Sons.parar_musica()`.
+- As faixas já vêm em loop: o WAV leva o ponto de loop e a Godot o lê na importação.
+- Para usar a música definitiva, coloque `audio/musica/<nome>.ogg` (ou `.wav`) com o mesmo nome. Um `.ogg` tem prioridade sobre o `.wav` e o loop é ligado pelo próprio jogo.
 
 ## Controles
 

@@ -13,3 +13,7 @@ extends Resource
 @export var provocar_turnos := 0
 ## Animação tocada ao usar (linha da folha de sprites: "habilidade", "ataque"...).
 @export var animacao := "habilidade"
+## Efeito sonoro ao usar (nome do .wav em audio/sfx/, sem extensão).
+@export var som := ""
+## Efeito sonoro quando o golpe acerta.
+@export var som_impacto := "impacto_forte"
