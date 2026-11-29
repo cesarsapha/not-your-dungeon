@@ -70,6 +70,8 @@ func _ready() -> void:
 	_montar_fundo()
 	_montar_ui()
 	_criar_combatentes()
+	Sons.tocar("inicio_combate", 0.0, 0.0)
+	Sons.tocar_musica("combate", 0.6)
 	if encontro == "resgate":
 		await _mensagem("Os mercenários impedem o resgate de Gordot!", 1.5)
 	else:
@@ -144,21 +146,23 @@ func _turno_inimigo(c: Combatente) -> void:
 				alvo = m
 	if not c.dados.habilidades.is_empty() and randf() < 0.35:
 		var h: Habilidade = c.dados.habilidades[0]
-		await _golpe(c, alvo, h.multiplicador, h.nome)
+		await _golpe(c, alvo, h.multiplicador, h.nome, "ataque", h.som, h.som_impacto)
 	else:
-		await _golpe(c, alvo, 1.0, "Ataque")
+		await _golpe(c, alvo, 1.0, "Ataque", "ataque", c.dados.som_ataque)
 
 
 func _executar(c: Combatente, acao: Dictionary) -> void:
 	match acao.tipo:
 		"atacar":
-			await _golpe(c, acao.alvo, 1.0, "Ataque")
+			await _golpe(c, acao.alvo, 1.0, "Ataque", "ataque", c.dados.som_ataque)
 		"defender":
 			c.defendendo = true
+			Sons.tocar("defender")
 			c.tocar("defesa")
 			await _mensagem("%s se defende (recebe metade do dano)." % c.dados.nome)
 		"item":
 			pocoes -= 1
+			Sons.tocar("pocao", 0.0, 0.0)
 			await c.tocar("item")
 			var curado: int = acao.alvo.curar(CURA_POCAO)
 			_numero_flutuante(acao.alvo, "+%d" % curado, Color.LIME_GREEN)
@@ -170,13 +174,18 @@ func _executar(c: Combatente, acao: Dictionary) -> void:
 			if h.provocar_turnos > 0 and h.multiplicador <= 0.0:
 				# só provoca, sem dano
 				c.provocando = h.provocar_turnos
+				Sons.tocar(h.som)
+				Sons.tocar("provocar")
 				await c.tocar("habilidade")
 				acoes_rodada.append({"unidade": c.dados.nome, "habilidade": h.nome})
 				await _mensagem("%s usa %s e atrai os ataques inimigos!" % [c.dados.nome, h.nome])
 				return
 			var lista: Array = _vivos(inimigos) if h.alvo_todos else [acao.alvo]
+			# o som da habilidade toca uma vez; os golpes seguintes só têm o impacto
+			var som_uso := h.som
 			for alvo: Combatente in lista:
-				await _golpe(c, alvo, h.multiplicador, h.nome, h.animacao)
+				await _golpe(c, alvo, h.multiplicador, h.nome, h.animacao, som_uso, h.som_impacto)
+				som_uso = ""
 				if alvo.vivo and h.veneno_turnos > 0:
 					alvo.veneno_turnos = h.veneno_turnos
 					alvo.veneno_dano = h.veneno_dano
@@ -185,19 +194,29 @@ func _executar(c: Combatente, acao: Dictionary) -> void:
 			if h.provocar_turnos > 0:
 				# golpe que também provoca (ex.: Impacto Colossal do Gordot)
 				c.provocando = h.provocar_turnos
+				Sons.tocar("provocar")
 				await _mensagem("%s atrai os ataques inimigos para si!" % c.dados.nome, 0.8)
 			acoes_rodada.append({"unidade": c.dados.nome, "habilidade": h.nome})
 			await _checar_combo(c, h)
 
 
-func _golpe(atacante: Combatente, alvo: Combatente, multiplicador: float, nome_golpe: String, animacao := "ataque") -> void:
+func _golpe(atacante: Combatente, alvo: Combatente, multiplicador: float, nome_golpe: String, animacao := "ataque", som := "", som_impacto := "impacto") -> void:
+	Sons.tocar(som)
 	await atacante.animar_ataque(alvo.position, animacao)
 	var dano := alvo.receber_dano(_calcular_dano(atacante.dados.ataque * multiplicador, alvo))
+	_som_dano(alvo, som_impacto)
 	_numero_flutuante(alvo, str(dano), Color.ORANGE)
 	_atualizar_status()
 	await _mensagem("%s usa %s em %s: %d de dano!" % [atacante.dados.nome, nome_golpe, alvo.dados.nome, dano])
 	if not alvo.vivo:
 		await _mensagem("%s foi derrotado!" % alvo.dados.nome, 0.8)
+
+
+## Som de quem levou o golpe: bloqueio se estava defendendo; queda se foi derrotado.
+func _som_dano(alvo: Combatente, som_impacto: String) -> void:
+	Sons.tocar("bloqueio" if alvo.defendendo else som_impacto)
+	if not alvo.vivo:
+		Sons.tocar("derrotado")
 
 
 func _calcular_dano(poder: float, alvo: Combatente) -> int:
@@ -218,12 +237,15 @@ func _checar_combo(c: Combatente, h: Habilidade) -> void:
 			continue
 		acoes_rodada.clear()
 		lbl_combo.text = "COMBO! %s" % combo.nome.to_upper()
-		await _mensagem("%s e %s unem forças!" % [parceiro.dados.nome, c.dados.nome], 1.2)
+		Sons.tocar("combo", 0.0, 0.0)
+		await _mensagem("%s e %s unem forças!" % [parceiro.dados.nome, c.dados.nome], 0.55)
 		var poder := (c.dados.ataque + parceiro.dados.ataque) * combo.multiplicador
 		var atingidos := _vivos(inimigos)
 		for alvo in atingidos:
 			var dano := alvo.receber_dano(_calcular_dano(poder, alvo))
 			_numero_flutuante(alvo, str(dano), Color.VIOLET)
+			if not alvo.vivo:
+				Sons.tocar("derrotado")
 		_atualizar_status()
 		await _mensagem("O combo atinge todos os inimigos!", 1.2)
 		for alvo in atingidos:
@@ -237,6 +259,9 @@ func _aplicar_veneno(c: Combatente) -> void:
 		return
 	c.veneno_turnos -= 1
 	var dano := c.receber_dano(c.veneno_dano, true)
+	Sons.tocar("veneno")
+	if not c.vivo:
+		Sons.tocar("derrotado")
 	_numero_flutuante(c, str(dano), Color.GREEN_YELLOW)
 	_atualizar_status()
 	await _mensagem("%s sofre %d de dano do veneno." % [c.dados.nome, dano], 0.7)
@@ -265,6 +290,8 @@ func _finalizar(vitoria: bool) -> void:
 	if encontro == "resgate" and vitoria:
 		lbl_mensagem.text = "VITÓRIA! Os mercenários deixaram uma chave."
 		lbl_info.text = "Pressione Z para retornar à sala de resgate."
+	Sons.parar_musica(0.4)
+	Sons.tocar("vitoria" if vitoria else "derrota", 0.0, 0.0)
 	for c in (monstros if vitoria else inimigos):
 		if c.vivo:
 			c.tocar("vitoria")
@@ -317,8 +344,9 @@ func _confirmar_menu() -> void:
 	if estado == Estado.MENU_ESPECIAL:
 		var h: Habilidade = atual.dados.habilidades[indice]
 		if atual.sp < h.custo_sp:
-			lbl_info.text = "SP insuficiente para %s!" % h.nome
+			_erro("SP insuficiente para %s!" % h.nome)
 			return
+		Sons.tocar("menu_confirmar", 0.0, 0.0)
 		acao_pendente = {"tipo": "habilidade", "habilidade": h}
 		if h.alvo_todos or (h.provocar_turnos > 0 and h.multiplicador <= 0.0):
 			_emitir(acao_pendente)
@@ -326,6 +354,9 @@ func _confirmar_menu() -> void:
 			_escolher_alvo(_vivos(inimigos))
 		return
 
+	# Fugir ainda não é permitido em nenhum encontro: esse caso toca só o som de erro
+	if not (indice == 3 and pocoes <= 0) and indice != 4:
+		Sons.tocar("menu_confirmar", 0.0, 0.0)
 	match indice:
 		0:
 			acao_pendente = {"tipo": "atacar"}
@@ -339,15 +370,20 @@ func _confirmar_menu() -> void:
 			_abrir_menu(nomes, Estado.MENU_ESPECIAL)
 		3:
 			if pocoes <= 0:
-				lbl_info.text = "Não há mais poções!"
+				_erro("Não há mais poções!")
 				return
 			acao_pendente = {"tipo": "item"}
 			_escolher_alvo(_vivos(monstros))
 		4:
 			if batalha_chefe:
-				lbl_info.text = "Não é possível fugir de uma batalha contra chefe!"
+				_erro("Não é possível fugir de uma batalha contra chefe!")
 			else:
-				lbl_info.text = "Não é possível fugir durante o resgate!"
+				_erro("Não é possível fugir durante o resgate!")
+
+
+func _erro(texto: String) -> void:
+	lbl_info.text = texto
+	Sons.tocar("menu_erro", 0.0, 0.0)
 
 
 func _escolher_alvo(lista: Array[Combatente]) -> void:
@@ -388,6 +424,7 @@ func _emitir(acao: Dictionary) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if fim:
 		if event.is_action_pressed("confirmar"):
+			Sons.tocar("menu_confirmar", 0.0, 0.0)
 			# Registra a vitória antes de retornar à exploração.
 			# A SceneTree permanece viva durante as trocas de cena.
 			if encontro == "resgate" and vitoria_obtida:
@@ -406,26 +443,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		Estado.MENU_ACAO, Estado.MENU_ESPECIAL:
 			if _direcao(event, "ui_up", KEY_W):
 				indice = posmod(indice - 1, opcoes.size())
+				Sons.tocar("menu_mover", 0.0, 0.0)
 				_desenhar_menu()
 			elif _direcao(event, "ui_down", KEY_S):
 				indice = posmod(indice + 1, opcoes.size())
+				Sons.tocar("menu_mover", 0.0, 0.0)
 				_desenhar_menu()
 			elif event.is_action_pressed("confirmar"):
 				_confirmar_menu()
 			elif event.is_action_pressed("voltar") and estado == Estado.MENU_ESPECIAL:
+				Sons.tocar("menu_voltar", 0.0, 0.0)
 				_menu_principal()
 		Estado.ESCOLHER_ALVO:
 			if _direcao(event, "ui_left", KEY_A) or _direcao(event, "ui_up", KEY_W):
 				indice_alvo = posmod(indice_alvo - 1, alvos.size())
+				Sons.tocar("menu_mover", 0.0, 0.0)
 				_marcar_alvo()
 			elif _direcao(event, "ui_right", KEY_D) or _direcao(event, "ui_down", KEY_S):
 				indice_alvo = posmod(indice_alvo + 1, alvos.size())
+				Sons.tocar("menu_mover", 0.0, 0.0)
 				_marcar_alvo()
 			elif event.is_action_pressed("confirmar"):
 				acao_pendente["alvo"] = alvos[indice_alvo]
+				Sons.tocar("menu_confirmar", 0.0, 0.0)
 				_limpar_selecao()
 				_emitir(acao_pendente)
 			elif event.is_action_pressed("voltar"):
+				Sons.tocar("menu_voltar", 0.0, 0.0)
 				_limpar_selecao()
 				_menu_principal()
 
@@ -563,6 +607,7 @@ func _atualizar_dica_combo() -> void:
 		for a in acoes_rodada:
 			if a.unidade == combo.primeiro_unidade and a.habilidade == combo.primeiro_habilidade:
 				lbl_combo.text = "COMBO PRONTO: use %s!" % combo.segundo_habilidade
+				Sons.tocar("combo_pronto", 0.0, 0.0)
 
 
 func _mensagem(texto: String, duracao := 0.9) -> void:

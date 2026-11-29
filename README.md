@@ -138,6 +138,7 @@ Os nomes seguem o padrão `<personagem>_combate1.png`, `<personagem>_combate2.pn
 | `scripts/exploracao/sala_resgate.gd` | Primeiro encontro, chave, diálogo e recrutamento |
 | `scripts/exploracao/sala_final.gd` | Apresentação do chefe (reservada para a Fase 1.5; fora do fluxo atual) |
 | `scripts/exploracao/fase_concluida.gd` | Tela de fim da Fase 1.1 |
+| `scripts/comum/sons.gd` | Autoload `Sons`: efeitos sonoros (`Sons.tocar("impacto")`) e música (`Sons.tocar_musica("combate")`) |
 | `scripts/exploracao/transicao_combate.gd` | Efeito visual reutilizável de entrada em batalha |
 | `scripts/comum/folha_sprites.gd` | Carregamento das animações |
 | `ferramentas/importar_sprites.py` | Processamento dos sprites |
@@ -166,3 +167,42 @@ O GDD contém a visão ampliada do jogo; nem todos os sistemas descritos nele es
 - Vitor Souza
 - Tales Fernandes
 - Pietro Pelozato Maeda
+
+## Efeitos sonoros
+
+Os sons ficam em [`audio/sfx/`](audio/sfx/) e passam pelo bus **SFX** (`default_bus_layout.tres`). Os atuais são **provisórios**: foram sintetizados por [`ferramentas/gerar_sfx.py`](ferramentas/gerar_sfx.py) (sem arquivos de terceiros, então não há questão de licença). Para trocar um som, coloque o novo `.wav` com o **mesmo nome** e abra a Godot. Para gerar de novo: `python ferramentas/gerar_sfx.py` (ou só alguns: `python ferramentas/gerar_sfx.py passo combo`).
+
+Um nome com variações numeradas (`passo_1.wav`, `passo_2.wav`...) é chamado sem o número (`Sons.tocar("passo")`), e uma das variações é sorteada a cada vez.
+
+| Som | Quando toca |
+|---|---|
+| `passo_1..4` | Andando na exploração |
+| `dialogo_avancar` | Cada fala do diálogo |
+| `escada` | Saindo da sala do trono pela escada |
+| `menu_mover`, `menu_confirmar`, `menu_voltar`, `menu_erro` | Menus do combate (erro: sem SP, sem poção, não pode fugir) |
+| `inicio_combate` | Começo da batalha |
+| `ataque_cimitarra`, `ataque_tronco`, `ataque_espada` | Ataque básico do Spike, do Gordot e dos mercenários (o arqueiro usa o de espada por enquanto) |
+| `impacto`, `impacto_forte` | Golpe acertando (forte: habilidades) |
+| `defender`, `bloqueio` | Escolher Defender / levar golpe defendendo |
+| `investida_esmeralda`, `investida_relampago`, `golpe_maca` | Investida Esmeralda (Spike), Impacto Colossal (Gordot) e Golpe de Maça (Líder) |
+| `provocar` | Gordot atraindo os ataques (Impacto Colossal) |
+| `pocao` | Usar Poção |
+| `veneno` | Dano de veneno no começo do turno |
+| `combo_pronto`, `combo` | Aviso de combo disponível / Investida Dupla |
+| `derrotado` | Personagem derrotado |
+| `vitoria`, `derrota` | Vinheta curta no fim da batalha |
+
+O som de cada personagem e habilidade é configurado em `banco_dados.gd` (`som_ataque` da unidade; `som` e `som_impacto` da habilidade).
+
+## Trilha sonora
+
+As músicas ficam em [`audio/musica/`](audio/musica/) e passam pelo bus **Musica**, um pouco mais baixas que os efeitos. São **provisórias**: compostas e sintetizadas por [`ferramentas/gerar_musica.py`](ferramentas/gerar_musica.py) (as notas estão escritas no próprio script). Para gerar de novo: `python ferramentas/gerar_musica.py`.
+
+| Faixa | Onde toca | Clima |
+|---|---|---|
+| `sala_do_trono` | Sala do trono | Ré menor, 84 BPM: órgão, cravo, flauta e tímpano (45 s em loop) |
+| `combate` | Batalha (para no fim, antes da vinheta de vitória/derrota) | Lá menor, 150 BPM: baixo pulsado, melodia chiptune e bateria (38 s em loop) |
+
+- A troca de faixa é suave (fade) e a música não reinicia ao trocar de cena se for a mesma: `Sons.tocar_musica("combate")`, `Sons.parar_musica()`.
+- As faixas já vêm em loop: o WAV leva o ponto de loop e a Godot o lê na importação.
+- Para usar a música definitiva, coloque `audio/musica/<nome>.ogg` (ou `.wav`) com o mesmo nome. Um `.ogg` tem prioridade sobre o `.wav` e o loop é ligado pelo próprio jogo.

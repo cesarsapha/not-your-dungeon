@@ -12,8 +12,9 @@ static func spike() -> DadosUnidade:
 	d.sempre_primeiro = true
 	d.textura = _textura("res://arte/personagens/monstros/spike.png")
 	d.animacoes = "res://arte/personagens/monstros/spike_sprites"
+	d.som_ataque = "ataque_cimitarra"
 	var investida := _habilidade("Investida Esmeralda", 8, 1.5, "Investida rápida com a cimitarra. Prepara o combo com Gordot.")
-	d.habilidades.assign([investida])
+	investida.som = "investida_esmeralda"
 	d.habilidades.assign([investida])
 	return d
 
@@ -24,9 +25,12 @@ static func gordot() -> DadosUnidade:
 	d.bonus_vida = 0.2
 	d.textura = _textura("res://arte/personagens/monstros/gordot.png")
 	d.animacoes = "res://arte/personagens/monstros/gordot_sprites"
-	var investida := _habilidade("Impacto Colossal", 10, 1.7, "Golpe pesado com o tronco. Atrai os ataques inimigos por 2 turnos e reduz o dano recebido em 30%. Completa o combo iniciado por Spike.")
-	investida.provocar_turnos = 2
-	d.habilidades.assign([investida])
+	d.som_ataque = "ataque_tronco"
+	var impacto := _habilidade("Impacto Colossal", 10, 1.7, "Golpe pesado com o tronco. Atrai os ataques inimigos por 2 turnos e reduz o dano recebido em 30%. Completa o combo iniciado por Spike.")
+	impacto.provocar_turnos = 2
+	# Som da habilidade de tronco do Gordot criado pelo Vitor (antes chamada Investida Relâmpago)
+	impacto.som = "investida_relampago"
+	d.habilidades.assign([impacto])
 	return d
 
 
@@ -53,9 +57,9 @@ static func mercenario_lider() -> DadosUnidade:
 	d.animacoes = "res://arte/inimigos/mercenario_chefe_sprites"
 	d.tamanho = Vector2(170, 175)
 	d.espelhar = true
-	d.habilidades.assign([
-		_habilidade("Golpe de Maça", 0, 1.6, "Golpe pesado com a maça de duas mãos."),
-	])
+	var maca := _habilidade("Golpe de Maça", 0, 1.6, "Golpe pesado com a maça de duas mãos.")
+	maca.som = "golpe_maca"
+	d.habilidades.assign([maca])
 	return d
 
 

@@ -27,3 +27,7 @@ extends Resource
 ## Se existir, substitui a textura parada.
 @export var animacoes := ""
 @export var espelhar := false
+
+@export_group("Som")
+## Som do ataque básico (nome do .wav em audio/sfx/, sem extensão).
+@export var som_ataque := "ataque_espada"

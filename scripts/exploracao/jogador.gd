@@ -7,6 +7,8 @@ extends Node2D
 
 # Velocidade de movimentação em pixels por segundo.
 const VELOCIDADE := 170.0
+## Intervalo entre os sons de passo, em segundos.
+const INTERVALO_PASSO := 0.3
 
 # Caminho da folha de sprites e altura visual do personagem.
 @export var folha := "res://arte/personagens/monstros/spike_sprites"
@@ -37,6 +39,7 @@ var _olhando := "frente"
 
 # Tempo acumulado utilizado na animação de caminhada de costas.
 var _tempo := 0.0
+var _proximo_passo := 0.0
 
 
 # Inicializa o personagem ao entrar na cena.
@@ -81,7 +84,13 @@ func _process(delta: float) -> void:
 	# Sem movimento, mantém a pose correspondente à última direção.
 	if v == Vector2.ZERO:
 		_parar()
+		_proximo_passo = 0.0   # ao voltar a andar, o primeiro passo soa na hora
 		return
+	# Som de passo a cada INTERVALO_PASSO segundos enquanto anda
+	_proximo_passo -= delta
+	if _proximo_passo <= 0.0:
+		Sons.tocar("passo", -4.0, 0.08)
+		_proximo_passo = INTERVALO_PASSO
 
 	# -------------------------------------------------- Movimentação
 

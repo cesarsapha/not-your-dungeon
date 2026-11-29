@@ -14,6 +14,10 @@ config/name="Not your Dungeon"
 run/main_scene="res://cenas/tela_inicial.tscn"
 config/features=PackedStringArray("4.7")
 
+[autoload]
+
+Sons="*res://scripts/comum/sons.gd"
+
 [display]
 
 window/size/viewport_width=1280

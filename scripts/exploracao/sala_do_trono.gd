@@ -45,6 +45,7 @@ func _ready() -> void:
 	_montar_cenario()
 	_montar_ui()
 	_atualizar_objetivo()
+	Sons.tocar_musica("sala_do_trono", 1.5)
 	if autoteste:
 		_teste_automatico()
 
@@ -168,6 +169,7 @@ func _iniciar_dialogo() -> void:
 
 func _proxima_fala() -> void:
 	fala += 1
+	Sons.tocar("dialogo_avancar", 0.0, 0.03)
 	if fala >= DIALOGO.size():
 		caixa.visible = false
 		jogador.bloqueado = false
@@ -195,6 +197,7 @@ func _sair() -> void:
 	jogador.bloqueado = true
 	if autoteste:
 		print("SALA DO TRONO: saiu pela escada")
+	Sons.tocar("escada", 0.0, 0.0)
 	var t := create_tween()
 	t.tween_property(self, "modulate", Color.BLACK, 0.5)
 	await t.finished
