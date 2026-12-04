@@ -15,61 +15,26 @@ var vendendo := false
 var indice := 0
 var lista: Array[String] = []
 
-var lbl_titulo: Label
-var lbl_lista: Label
-var lbl_detalhe: Label
-var lbl_rodape: Label
-var icone: TextureRect
-var retrato: TextureRect
+const POS_PAINEL := Vector2(60, 34)
+const TAMANHO_PAINEL := Vector2(1160, 652)
+const LINHAS_VISIVEIS := 7
+
+## Fala atual do vendedor (muda depois de comprar/vender).
+var fala_atual := ""
+var painel: Panel
+var conteudo: Control
 
 
 func _ready() -> void:
 	layer = 20
-	var fundo := ColorRect.new()
-	fundo.color = Color(0, 0, 0, 0.5)
-	fundo.size = Vector2(1280, 720)
-	add_child(fundo)
-	var painel := Panel.new()
-	painel.position = Vector2(90, 60)
-	painel.size = Vector2(1100, 600)
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = Color(0.09, 0.07, 0.06, 0.97)
-	estilo.border_color = Color(0.65, 0.5, 0.3)
-	estilo.set_border_width_all(3)
-	painel.add_theme_stylebox_override("panel", estilo)
-	add_child(painel)
-
-	retrato = TextureRect.new()
-	retrato.position = Vector2(20, 20)
-	retrato.size = Vector2(120, 120)
-	retrato.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	retrato.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	retrato.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	retrato.texture = CaixaDialogo.retrato("Kobold")
-	painel.add_child(retrato)
-
-	lbl_titulo = _label(painel, Vector2(160, 24), Vector2(900, 100), 22)
-	lbl_lista = _label(painel, Vector2(30, 160), Vector2(520, 360), 20)
-	lbl_detalhe = _label(painel, Vector2(580, 160), Vector2(480, 360), 19)
-	lbl_detalhe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	icone = TextureRect.new()
-	icone.position = Vector2(990, 150)
-	icone.size = Vector2(80, 80)
-	icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icone.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	painel.add_child(icone)
-	lbl_rodape = _label(painel, Vector2(30, 540), Vector2(1040, 40), 17)
-	lbl_rodape.modulate = Color(0.85, 0.8, 0.75)
+	EstiloUI.fundo_escuro(self, 0.6)
+	painel = EstiloUI.painel(self, POS_PAINEL, TAMANHO_PAINEL)
+	conteudo = Control.new()
+	conteudo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.add_child(conteudo)
+	painel.modulate.a = 0.0
+	create_tween().tween_property(painel, "modulate:a", 1.0, 0.15)
 	_desenhar()
-
-
-func _label(pai: Node, pos: Vector2, tamanho: Vector2, fonte: int) -> Label:
-	var l := Label.new()
-	l.position = pos
-	l.size = tamanho
-	l.add_theme_font_size_override("font_size", fonte)
-	pai.add_child(l)
-	return l
 
 
 func _atualizar_lista() -> void:
@@ -82,27 +47,109 @@ func _atualizar_lista() -> void:
 	indice = clampi(indice, 0, maxi(0, lista.size() - 1))
 
 
+func _preco(id: String) -> int:
+	return CatalogoItens.preco_venda(id) if vendendo else CatalogoItens.preco(id)
+
+
 func _desenhar(fala := "") -> void:
+	if fala != "":
+		fala_atual = fala
 	_atualizar_lista()
-	var abas := "[COMPRAR]    Vender " if not vendendo else " Comprar    [VENDER]"
-	lbl_titulo.text = "KOBOLDS COMERCIANTES        Moedas: %d\n%s\n%s" % [Progresso.dinheiro, abas,
-		fala if fala != "" else "\"Tudo pela metade do dobro do preço, sss!\""]
-	var t := ""
-	for i in lista.size():
-		var id := lista[i]
-		var preco := CatalogoItens.preco_venda(id) if vendendo else CatalogoItens.preco(id)
-		var qtd := Progresso.quantidade_de(id)
-		t += ("> " if i == indice else "   ") + "%-24s %4d moedas" % [CatalogoItens.nome(id), preco]
-		t += ("   (tem %d)" % qtd if qtd > 0 else "") + "\n"
-	lbl_lista.text = t if t != "" else "Nada para vender."
-	icone.texture = null
-	lbl_detalhe.text = ""
+	for filho in conteudo.get_children():
+		filho.free()
+	_cabecalho()
+	_lista_itens()
 	if not lista.is_empty():
-		var id := lista[indice]
-		var d := CatalogoItens.dados(id)
-		lbl_detalhe.text = "%s\n%s\n\n%s" % [d.nome, CatalogoItens.texto_bonus(id), d.descricao]
-		icone.texture = CatalogoItens.icone(id)
-	lbl_rodape.text = "Esquerda/direita: comprar ou vender   Z: confirmar   X: sair"
+		_detalhe(lista[indice])
+	_rodape()
+
+
+func _cabecalho() -> void:
+	EstiloUI.espaco_item(conteudo, Vector2(28, 22), 112, CaixaDialogo.retrato("Kobold"), false, EstiloUI.OURO)
+	EstiloUI.rotulo(conteudo, "KOBOLDS COMERCIANTES", Vector2(158, 22), Vector2(520, 34), 26, EstiloUI.OURO, 5)
+	# Balão de fala do vendedor
+	var balao := EstiloUI.quadro(conteudo, Vector2(158, 62), Vector2(640, 40))
+	var texto := fala_atual if fala_atual != "" else "\"Tudo pela metade do dobro do preço, sss!\""
+	EstiloUI.rotulo(balao, texto, Vector2(14, 0), Vector2(612, 40), 16, EstiloUI.PERGAMINHO, 3)
+	# Guias Comprar / Vender
+	for i in 2:
+		var ativa := (i == 1) == vendendo
+		var guia := EstiloUI.quadro(conteudo, Vector2(158 + i * 150, 110), Vector2(140, 34), ativa)
+		EstiloUI.rotulo(guia, ["COMPRAR", "VENDER"][i], Vector2.ZERO, guia.size, 16,
+			EstiloUI.OURO if ativa else EstiloUI.APAGADO, 3, HORIZONTAL_ALIGNMENT_CENTER)
+	# Moedas
+	var caixa := EstiloUI.quadro(conteudo, Vector2(TAMANHO_PAINEL.x - 198, 22), Vector2(170, 42))
+	EstiloUI.icone(caixa, CatalogoItens.icone("moeda"), Vector2(8, 3), 36)
+	EstiloUI.rotulo(caixa, str(Progresso.dinheiro), Vector2(44, 0), Vector2(116, 42), 22, EstiloUI.OURO, 4, HORIZONTAL_ALIGNMENT_RIGHT)
+	EstiloUI.divisoria(conteudo, Vector2(24, 158), TAMANHO_PAINEL.x - 48)
+
+
+func _lista_itens() -> void:
+	var x := 28.0
+	var largura := 560.0
+	if lista.is_empty():
+		var vazio := EstiloUI.quadro(conteudo, Vector2(x, 174), Vector2(largura, 90))
+		EstiloUI.rotulo(vazio, "Nada para vender.", Vector2.ZERO, vazio.size, 17, EstiloUI.APAGADO, 3, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var inicio := clampi(indice - LINHAS_VISIVEIS / 2, 0, maxi(0, lista.size() - LINHAS_VISIVEIS))
+	for n in range(inicio, mini(lista.size(), inicio + LINHAS_VISIVEIS)):
+		var id := lista[n]
+		var tipo := CatalogoItens.tipo(id)
+		var cor_tipo: Color = EstiloUI.CORES_TIPO.get(tipo, EstiloUI.BRONZE)
+		var linha := EstiloUI.quadro(conteudo, Vector2(x, 174 + (n - inicio) * 56), Vector2(largura, 50), n == indice)
+		EstiloUI.espaco_item(linha, Vector2(5, 5), 40, CatalogoItens.icone(id), false, Color(cor_tipo, 0.6))
+		EstiloUI.rotulo(linha, CatalogoItens.nome(id), Vector2(56, 0), Vector2(250, 50), 17, EstiloUI.TEXTO, 3)
+		var qtd := Progresso.quantidade_de(id)
+		if qtd > 0:
+			EstiloUI.rotulo(linha, "tem %d" % qtd, Vector2(300, 0), Vector2(90, 50), 13, EstiloUI.APAGADO, 2)
+		var pode := vendendo or Progresso.dinheiro >= _preco(id)
+		EstiloUI.icone(linha, CatalogoItens.icone("moeda"), Vector2(largura - 104, 13), 24)
+		EstiloUI.rotulo(linha, str(_preco(id)), Vector2(largura - 76, 0), Vector2(62, 50), 18,
+			EstiloUI.OURO if pode else EstiloUI.PENALIDADE, 3, HORIZONTAL_ALIGNMENT_RIGHT)
+	if inicio > 0:
+		conteudo.add_child(EstiloUI.losango(Vector2(x + largura / 2.0, 168), 8, EstiloUI.OURO))
+	if inicio + LINHAS_VISIVEIS < lista.size():
+		conteudo.add_child(EstiloUI.losango(Vector2(x + largura / 2.0, 174 + LINHAS_VISIVEIS * 56), 8, EstiloUI.OURO))
+
+
+func _detalhe(id: String) -> void:
+	var x := 610.0
+	var largura := TAMANHO_PAINEL.x - x - 28
+	var d := CatalogoItens.dados(id)
+	var tipo := CatalogoItens.tipo(id)
+	var cor_tipo: Color = EstiloUI.CORES_TIPO.get(tipo, EstiloUI.BRONZE)
+	var caixa := EstiloUI.quadro(conteudo, Vector2(x, 174), Vector2(largura, 404))
+	EstiloUI.aura(caixa, Vector2(80, 80), 66, Color(cor_tipo, 0.3))
+	EstiloUI.espaco_item(caixa, Vector2(26, 26), 108, CatalogoItens.icone(id), false, Color(cor_tipo, 0.8))
+	EstiloUI.rotulo(caixa, str(d.get("nome", id)), Vector2(152, 26), Vector2(largura - 166, 34), 24, EstiloUI.OURO, 5)
+	EstiloUI.etiqueta(caixa, EstiloUI.NOMES_TIPO.get(tipo, tipo), Vector2(154, 66), cor_tipo, 13)
+	var bonus := CatalogoItens.texto_bonus(id)
+	if d.has("cura_hp"):
+		bonus = "Recupera %d HP" % int(d.cura_hp)
+	elif d.has("cura_mp"):
+		bonus = "Recupera %d MP" % int(d.cura_mp)
+	EstiloUI.rotulo(caixa, bonus, Vector2(154, 98), Vector2(largura - 170, 26), 16, EstiloUI.BONUS, 3)
+	EstiloUI.divisoria(caixa, Vector2(20, 150), largura - 40)
+	EstiloUI.paragrafo(caixa, str(d.get("descricao", "")), Vector2(20, 166), largura - 40, 16)
+	# Resumo do negócio
+	var resumo := EstiloUI.quadro(caixa, Vector2(16, 310), Vector2(largura - 32, 78))
+	var preco := _preco(id)
+	var depois := Progresso.dinheiro + preco if vendendo else Progresso.dinheiro - preco
+	EstiloUI.rotulo(resumo, "Os kobolds pagam" if vendendo else "Preço", Vector2(14, 6), Vector2(200, 30), 15, EstiloUI.APAGADO, 2)
+	EstiloUI.rotulo(resumo, "%d moedas" % preco, Vector2(200, 6), Vector2(largura - 260, 30), 17, EstiloUI.OURO, 3, HORIZONTAL_ALIGNMENT_RIGHT)
+	EstiloUI.rotulo(resumo, "Suas moedas depois", Vector2(14, 40), Vector2(200, 30), 15, EstiloUI.APAGADO, 2)
+	EstiloUI.rotulo(resumo, str(depois) if depois >= 0 else "insuficientes", Vector2(200, 40), Vector2(largura - 260, 30), 17,
+		EstiloUI.TEXTO if depois >= 0 else EstiloUI.PENALIDADE, 3, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _rodape() -> void:
+	var y := TAMANHO_PAINEL.y - 56
+	EstiloUI.divisoria(conteudo, Vector2(24, y - 10), TAMANHO_PAINEL.x - 48)
+	var x := 30.0
+	x = EstiloUI.dica_tecla(conteudo, x, y, "← →", "Comprar / vender")
+	x = EstiloUI.dica_tecla(conteudo, x, y, "↑ ↓", "Escolher")
+	x = EstiloUI.dica_tecla(conteudo, x, y, "Z", "Vender" if vendendo else "Comprar")
+	EstiloUI.dica_tecla(conteudo, x, y, "X", "Sair")
 
 
 func _unhandled_input(evento: InputEvent) -> void:

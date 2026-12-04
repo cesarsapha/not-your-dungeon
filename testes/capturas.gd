@@ -24,6 +24,12 @@ var roteiro := [
 	["13_loja", "res://cenas/sala_comerciantes.tscn", ["comerciantes_visto", "loja"]],
 	["14_conclusao", "res://cenas/fase_concluida.tscn", ["thyr", "conclusao"]],
 	["15_encerramento", "res://cenas/sala_final.tscn", ["thyr", "camara_vencida"]],
+	["16_menu_equipamentos", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "thyr", "menu", "aba:1", "escolher"]],
+	["17_menu_magias", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "thyr", "menu", "aba:2", "escolher"]],
+	["18_menu_bolsa", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "thyr", "menu", "aba:3"]],
+	["19_pausa", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "thyr", "pausa"]],
+	["20_pausa_confirmar", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "thyr", "pausa", "confirmar_saida"]],
+	["21_pausa_combate", "res://cenas/combate.tscn", ["encontro:final", "thyr", "pausa"]],
 ]
 
 
@@ -58,18 +64,36 @@ func _rodar() -> void:
 				Progresso.adicionar_item("espada_enferrujada")
 				Progresso.equipar("Spike", "espada_enferrujada")
 				Progresso.ganhar_dinheiro(85)
+				for item in ["machado_guerra", "couraca_couro", "anel_veloz", "pocao", "eter", "eter"]:
+					Progresso.adicionar_item(item)
 			elif e.begins_with("encontro:"):
 				get_tree().set_meta("encontro", e.get_slice(":", 1))
 			elif e == "conclusao":
 				get_tree().set_meta("fase_concluida", "masmorra_1")
-			elif not e in ["menu", "loja"]:
+			elif not e in ["menu", "loja", "escolher", "pausa", "confirmar_saida"] and not e.begins_with("aba:"):
 				Progresso.marcar(e)
 		get_tree().change_scene_to_file(passo[1])
 		await get_tree().create_timer(1.6 if passo[0] != "15_encerramento" else 5.0).timeout
 		var cena := get_tree().current_scene
 		if "menu" in extras and cena is SalaBase:
-			cena.add_child(MenuEquipe.new())
+			var menu := MenuEquipe.new()
+			cena.add_child(menu)
+			for e: String in extras:
+				if e.begins_with("aba:"):
+					menu._trocar_aba(int(e.get_slice(":", 1)))
+			if "escolher" in extras:
+				menu._confirmar()
+				if menu.aba == 1:
+					menu._confirmar()
+					menu._mover(1)
 			await get_tree().create_timer(0.3).timeout
+		var pausa: MenuPausa = null
+		if "pausa" in extras:
+			Pausa.abrir()
+			pausa = Pausa.menu
+			if "confirmar_saida" in extras:
+				pausa._escolher(pausa.opcoes.size() - 2)
+			await get_tree().create_timer(0.4).timeout
 		if "loja" in extras and cena is SalaBase:
 			Progresso.ganhar_dinheiro(120)
 			cena.add_child(Loja.new())
@@ -78,4 +102,6 @@ func _rodar() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(saida.path_join(passo[0] + ".png"))
 		print("captura: ", passo[0])
+		if pausa:
+			pausa.fechar()
 	get_tree().quit()

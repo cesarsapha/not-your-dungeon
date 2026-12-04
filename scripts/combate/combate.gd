@@ -638,6 +638,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.is_action_pressed("confirmar"):
 				_confirmar_menu()
 			elif event.is_action_pressed("voltar") and estado != Estado.MENU_ACAO:
+				get_viewport().set_input_as_handled()     # Esc aqui não abre a pausa
 				Sons.tocar("menu_voltar", 0.0, 0.0)
 				_menu_principal()
 		Estado.ESCOLHER_ALVO:
@@ -655,9 +656,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				_limpar_selecao()
 				_emitir(acao_pendente)
 			elif event.is_action_pressed("voltar"):
+				get_viewport().set_input_as_handled()
 				Sons.tocar("menu_voltar", 0.0, 0.0)
 				_limpar_selecao()
 				_menu_principal()
+
+
+## Consultado pelo autoload Pausa: nos submenus e na escolha de alvo, Esc é "voltar".
+func pode_pausar() -> bool:
+	return fim or estado in [Estado.AGUARDANDO, Estado.MENU_ACAO]
 
 
 ## Registra a vitória antes de retornar à exploração.

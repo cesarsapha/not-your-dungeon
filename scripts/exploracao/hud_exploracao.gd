@@ -22,9 +22,9 @@ func _ready() -> void:
 	add_child(icone)
 	lbl_dinheiro = _label(Vector2(1166, 16), Vector2(100, 30), 22)
 	lbl_dinheiro.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
-	lbl_atalho = _label(Vector2(1000, 686), Vector2(266, 24), 16)
+	lbl_atalho = _label(Vector2(860, 686), Vector2(406, 24), 16)
 	lbl_atalho.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	lbl_atalho.text = "[C] Equipe e itens"
+	lbl_atalho.text = "[C] Equipe e itens   [Esc] Pausa"
 	lbl_atalho.modulate = Color(1, 1, 1, 0.75)
 	Progresso.dinheiro_mudou.connect(_ao_mudar_dinheiro)
 	_ao_mudar_dinheiro(Progresso.dinheiro)

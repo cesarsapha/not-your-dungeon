@@ -58,6 +58,17 @@ Os bônus entram em `Progresso.dados_personagem(nome)`, que o combate usa para m
 Abas **Equipe** (atributos com bônus), **Equipamentos** (Z equipa/troca, X desequipa),
 **Magias** (Z liga/desliga magia do monstro) e **Bolsa**. Esquerda/direita trocam de aba.
 
+Visual em `scripts/menu/estilo_ui.gd` (pedra escura, moldura de ouro, destaques de cristal),
+compartilhado com a loja e a pausa: cartões dos monstros com retrato e barras de HP/MP, o
+monstro escolhido animado num pedestal, espaços de equipamento com ícones, comparação de
+atributos antes de equipar (verde = melhora, vermelho = piora) e ficha detalhada de magias e itens.
+
+### Menu de pausa (`scripts/menu/menu_pausa.gd`, autoload `Pausa`) — tecla **Esc**
+Pausa o jogo nas salas e no combate (no combate, só fora dos submenus, onde Esc é "voltar").
+Opções: Continuar, Equipe e itens (exploração), Voltar à tela inicial e Sair do jogo — as duas
+últimas pedem confirmação, começando no "Não". Voltar à tela inicial zera o progresso (jogo
+novo). Mostra também os controles. Funciona com teclado e mouse.
+
 ### Loja (`scripts/menu/loja.gd`)
 Comprar/vender com esquerda/direita, Z confirma, X sai. Estoque em `Loja.ESTOQUE`.
 
@@ -110,7 +121,8 @@ $godot = "$env:USERPROFILE\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-
 | Fluxo completo 1.1 -> 1.5 -> menu | `& $godot --headless --path . res://testes/teste_fluxo.tscn -- --autoteste` | última linha `FLUXO COMPLETO: ...` |
 | Combate da biblioteca | `& $godot --headless --path . res://cenas/combate.tscn -- --autoteste --encontro=biblioteca` | linha `RESULTADO` |
 | Combate final | `... -- --autoteste --encontro=final` (acrescente `--so-ataque` para o pior caso) | linha `RESULTADO` |
-| Capturas de tela das salas novas | `& $godot --path . res://testes/capturas.tscn -- --saida=C:/pasta` (com janela) | 15 PNGs |
+| Menu de pausa | `& $godot --headless --path . res://testes/teste_pausa.tscn` | `PAUSA OK` |
+| Capturas de tela das salas novas | `& $godot --path . res://testes/capturas.tscn -- --saida=C:/pasta` (com janela) | 21 PNGs (salas, menus, loja e pausa) |
 
 Para jogar a partir de uma sala específica, abra a cena dela na Godot e pressione **F6**
 (sem progresso salvo, a sala começa só com o Spike; o combate aberto direto usa a

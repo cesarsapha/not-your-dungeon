@@ -21,6 +21,7 @@ Projeto acadêmico em desenvolvimento. A versão atual é uma **demonstração c
 | Z | Interagir, confirmar e avançar diálogos |
 | X | Voltar ou cancelar |
 | C ou Tab | Menu da equipe (equipamentos, magias e bolsa) durante a exploração |
+| Esc | Pausa: continuar, equipe e itens, voltar à tela inicial ou sair do jogo |
 
 ## Protótipo atual
 
