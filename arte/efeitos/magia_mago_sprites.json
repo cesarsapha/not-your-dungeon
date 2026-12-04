@@ -1,0 +1,25 @@
+{
+  "quadro": [
+    280,
+    258
+  ],
+  "pe": [
+    140,
+    250
+  ],
+  "altura_corpo": 242,
+  "animacoes": {
+    "projetil": {
+      "linha": 0,
+      "quadros": 3,
+      "fps": 10,
+      "repete": true
+    },
+    "impacto": {
+      "linha": 1,
+      "quadros": 3,
+      "fps": 8,
+      "repete": false
+    }
+  }
+}

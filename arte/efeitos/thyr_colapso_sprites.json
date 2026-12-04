@@ -1,0 +1,25 @@
+{
+  "quadro": [
+    395,
+    546
+  ],
+  "pe": [
+    197,
+    538
+  ],
+  "altura_corpo": 422,
+  "animacoes": {
+    "carregar": {
+      "linha": 0,
+      "quadros": 3,
+      "fps": 4,
+      "repete": false
+    },
+    "carregado": {
+      "linha": 1,
+      "quadros": 1,
+      "fps": 2,
+      "repete": true
+    }
+  }
+}

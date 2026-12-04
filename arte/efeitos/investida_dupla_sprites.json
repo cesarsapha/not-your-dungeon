@@ -1,0 +1,19 @@
+{
+  "quadro": [
+    618,
+    353
+  ],
+  "pe": [
+    309,
+    345
+  ],
+  "altura_corpo": 337,
+  "animacoes": {
+    "efeito": {
+      "linha": 0,
+      "quadros": 4,
+      "fps": 7,
+      "repete": false
+    }
+  }
+}

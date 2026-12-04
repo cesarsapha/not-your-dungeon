@@ -1,0 +1,55 @@
+{
+  "quadro": [
+    326,
+    268
+  ],
+  "pe": [
+    163,
+    260
+  ],
+  "altura_corpo": 216,
+  "animacoes": {
+    "parado": {
+      "linha": 0,
+      "quadros": 3,
+      "fps": 4,
+      "repete": true
+    },
+    "ataque": {
+      "linha": 1,
+      "quadros": 3,
+      "fps": 6,
+      "repete": false
+    },
+    "magia": {
+      "linha": 2,
+      "quadros": 3,
+      "fps": 6,
+      "repete": false
+    },
+    "habilidade": {
+      "linha": 3,
+      "quadros": 3,
+      "fps": 6,
+      "repete": false
+    },
+    "dano": {
+      "linha": 4,
+      "quadros": 3,
+      "fps": 8,
+      "repete": false
+    },
+    "derrota": {
+      "linha": 5,
+      "quadros": 3,
+      "fps": 4,
+      "repete": false
+    },
+    "vitoria": {
+      "linha": 6,
+      "quadros": 1,
+      "fps": 2,
+      "repete": false
+    }
+  }
+}
