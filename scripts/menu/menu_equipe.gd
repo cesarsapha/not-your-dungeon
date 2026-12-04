@@ -4,6 +4,8 @@ extends CanvasLayer
 ## Tudo fica gravado no Progresso, então vale para os próximos combates.
 ##
 ## Controles: setas/WASD navegam (esquerda/direita trocam a aba), Z confirma, X volta ou fecha.
+## Bolsa: Z numa poção/éter usa o item fora do combate; Z num pergaminho escolhe quem aprende a
+## magia (cada pergaminho ensina um único monstro). Itens-chave (picareta) só ficam guardados.
 ##
 ## Visual (scripts/menu/estilo_ui.gd): moldura de pedra e ouro, cartões dos monstros com
 ## retrato e barras, o monstro escolhido animado sobre um pedestal de cristal, espaços de
@@ -40,6 +42,8 @@ var nivel := Nivel.PERSONAGEM
 var i_personagem := 0
 var i_espaco := 0
 var i_escolha := 0
+## Monstro escolhido para usar um item da bolsa.
+var i_alvo := 0
 ## Opções da lista de escolha (ids de itens, "" = remover; ou nomes de magias).
 var escolhas: Array[String] = []
 ## Aviso curto no rodapé (ex.: limite de magias); some na próxima ação.
@@ -79,8 +83,11 @@ func _personagem() -> String:
 # ---------------------------------------------------------------- Desenho
 
 func _desenhar() -> void:
+	# Tira da tela agora e apaga depois: o botão sob o mouse pode estar no meio
+	# do próprio sinal (mouse_entered), e apagá-lo na hora fechava o jogo.
 	for filho in conteudo.get_children():
-		filho.free()
+		conteudo.remove_child(filho)
+		filho.queue_free()
 	_cabecalho()
 	match aba:
 		0:
@@ -128,14 +135,16 @@ func _cartoes_equipe(ativo: bool) -> void:
 		EstiloUI.espaco_item(cartao, Vector2(10, 12), 78, CaixaDialogo.retrato(nome))
 		EstiloUI.rotulo(cartao, nome.to_upper(), Vector2(100, 8), Vector2(180, 28), 21,
 			EstiloUI.OURO if escolhido else EstiloUI.TEXTO)
-		var hp := _hp(d)
+		var hp_max := _hp(d)
+		var hp := Progresso.hp_de(nome)
 		var mp := Progresso.mp_de(nome)
 		EstiloUI.rotulo(cartao, "HP", Vector2(100, 40), Vector2(30, 20), 13, EstiloUI.APAGADO, 2)
-		EstiloUI.barra(cartao, Vector2(130, 47), 96, hp, hp, EstiloUI.VIDA)
-		EstiloUI.rotulo(cartao, str(hp), Vector2(230, 40), Vector2(54, 20), 13, EstiloUI.TEXTO, 2, HORIZONTAL_ALIGNMENT_RIGHT)
+		EstiloUI.barra(cartao, Vector2(130, 47), 96, hp, hp_max, EstiloUI.VIDA)
+		EstiloUI.rotulo(cartao, "%d/%d" % [hp, hp_max], Vector2(222, 40), Vector2(62, 20), 13,
+			EstiloUI.TEXTO if hp > hp_max * 0.3 else EstiloUI.PENALIDADE, 2, HORIZONTAL_ALIGNMENT_RIGHT)
 		EstiloUI.rotulo(cartao, "MP", Vector2(100, 66), Vector2(30, 20), 13, EstiloUI.APAGADO, 2)
 		EstiloUI.barra(cartao, Vector2(130, 73), 96, mp, d.mp_max, EstiloUI.MANA)
-		EstiloUI.rotulo(cartao, "%d/%d" % [mp, d.mp_max], Vector2(226, 66), Vector2(58, 20), 13, EstiloUI.TEXTO, 2, HORIZONTAL_ALIGNMENT_RIGHT)
+		EstiloUI.rotulo(cartao, "%d/%d" % [mp, d.mp_max], Vector2(222, 66), Vector2(62, 20), 13, EstiloUI.TEXTO, 2, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _hp(d: DadosUnidade) -> int:
@@ -469,13 +478,44 @@ func _detalhe_item(id: String) -> void:
 		EstiloUI.rotulo(caixa, e, Vector2(44, y), Vector2(largura - 60, 26), 17, EstiloUI.BONUS, 3)
 		y += 28
 	EstiloUI.paragrafo(caixa, str(d.get("descricao", "")), Vector2(20, y + 12), largura - 40, 16)
-	var uso := "Usado em combate pela ação Item." if tipo == "consumivel" else "Equipe na aba Equipamentos."
-	EstiloUI.rotulo(caixa, uso, Vector2(20, 440), Vector2(largura - 40, 26), 14, EstiloUI.APAGADO, 2)
+	var usos := {
+		"consumivel": "Z: usar agora (ou em combate, pela ação Item).",
+		"pergaminho": "Z: escolher quem aprende a magia (só um monstro).",
+		"chave": "Item-chave: fica guardado na bolsa.",
+	}
+	EstiloUI.rotulo(caixa, usos.get(tipo, "Equipe na aba Equipamentos."), Vector2(20, 440), Vector2(largura - 40, 26), 14, EstiloUI.APAGADO, 2)
+	if nivel == Nivel.ESCOLHA:
+		_escolha_alvo(id, caixa, largura)
+
+
+## Sobre a ficha do item: a lista de monstros para usar a poção ou ler o pergaminho.
+func _escolha_alvo(id: String, caixa: Control, largura: float) -> void:
+	var tipo := CatalogoItens.tipo(id)
+	var painel_alvo := EstiloUI.quadro(caixa, Vector2(14, 150), Vector2(largura - 28, 320))
+	painel_alvo.add_theme_stylebox_override("panel", EstiloUI.caixa(Color(EstiloUI.PEDRA, 0.98), EstiloUI.OURO, 2, 3))
+	EstiloUI.rotulo(painel_alvo, "QUEM VAI APRENDER?" if tipo == "pergaminho" else "USAR EM QUEM?", Vector2(14, 8), Vector2(300, 24), 15, EstiloUI.BRONZE, 3)
+	var magia := str(CatalogoItens.dados(id).get("magia", ""))
+	for i in Progresso.equipe.size():
+		var nome: String = Progresso.equipe[i]
+		var linha := EstiloUI.quadro(painel_alvo, Vector2(12, 40 + i * 88), Vector2(largura - 52, 80), i == i_alvo)
+		EstiloUI.espaco_item(linha, Vector2(8, 8), 64, CaixaDialogo.retrato(nome))
+		EstiloUI.rotulo(linha, nome.to_upper(), Vector2(84, 6), Vector2(200, 26), 19, EstiloUI.OURO if i == i_alvo else EstiloUI.TEXTO)
+		if tipo == "pergaminho":
+			var conhece := magia in Progresso.magias_conhecidas(nome)
+			EstiloUI.rotulo(linha, "já conhece esta magia" if conhece else "%d magias conhecidas" % Progresso.magias_conhecidas(nome).size(),
+				Vector2(84, 38), Vector2(260, 24), 14, EstiloUI.APAGADO if conhece else EstiloUI.CRISTAL, 2)
+		else:
+			var hp_max := Progresso.hp_max_de(nome)
+			var mp_max := Progresso.dados_personagem(nome).mp_max
+			EstiloUI.barra(linha, Vector2(84, 42), 150, Progresso.hp_de(nome), hp_max, EstiloUI.VIDA)
+			EstiloUI.rotulo(linha, "HP %d/%d" % [Progresso.hp_de(nome), hp_max], Vector2(240, 34), Vector2(120, 22), 13, EstiloUI.TEXTO, 2)
+			EstiloUI.barra(linha, Vector2(84, 62), 150, Progresso.mp_de(nome), mp_max, EstiloUI.MANA)
+			EstiloUI.rotulo(linha, "MP %d/%d" % [Progresso.mp_de(nome), mp_max], Vector2(240, 54), Vector2(120, 22), 13, EstiloUI.TEXTO, 2)
 
 
 func _ids_bolsa() -> Array[String]:
 	var ids: Array[String] = []
-	for tipo in ["consumivel", "arma", "armadura", "acessorio"]:
+	for tipo in ["consumivel", "pergaminho", "arma", "armadura", "acessorio", "chave"]:
 		ids.append_array(Progresso.itens_do_tipo(tipo))
 	return ids
 
@@ -498,7 +538,12 @@ func _rodape() -> void:
 		match aba:
 			1: dicas.append(["Z", "Trocar equipamento"])
 			2: dicas.append(["Z", "Escolher magias"])
+			3: dicas.append(["Z", "Usar item"])
 		dicas.append(["X", "Fechar"])
+	elif aba == 3:
+		dicas.append(["↑ ↓", "Escolher monstro"])
+		dicas.append(["Z", "Confirmar"])
+		dicas.append(["X", "Voltar"])
 	else:
 		dicas.append(["↑ ↓", "Escolher"])
 		dicas.append(["Z", "Equipar / desequipar" if aba == 2 else ("Ver itens" if nivel == Nivel.ESPACO else "Equipar")])
@@ -545,9 +590,12 @@ func _trocar_aba(passo: int) -> void:
 func _mover(passo: int) -> void:
 	Sons.tocar("menu_mover", 0.0, 0.0)
 	if aba == 3:
-		var n := _ids_bolsa().size()
-		if n > 0:
-			i_escolha = posmod(i_escolha + passo, n)
+		if nivel == Nivel.ESCOLHA:
+			i_alvo = posmod(i_alvo + passo, Progresso.equipe.size())
+		else:
+			var n := _ids_bolsa().size()
+			if n > 0:
+				i_escolha = posmod(i_escolha + passo, n)
 	else:
 		match nivel:
 			Nivel.PERSONAGEM:
@@ -561,6 +609,9 @@ func _mover(passo: int) -> void:
 
 func _confirmar() -> void:
 	var nome := _personagem()
+	if aba == 3:
+		_confirmar_bolsa()
+		return
 	if aba == 1:
 		match nivel:
 			Nivel.PERSONAGEM:
@@ -579,6 +630,9 @@ func _confirmar() -> void:
 				else:
 					Progresso.equipar(nome, id)
 				nivel = Nivel.ESPACO
+				Sons.tocar("equipar", 0.0, 0.04)
+				_desenhar()
+				return
 		Sons.tocar("menu_confirmar", 0.0, 0.0)
 	elif aba == 2:
 		if nivel == Nivel.PERSONAGEM:
@@ -599,6 +653,41 @@ func _confirmar() -> void:
 	_desenhar()
 
 
+## Bolsa: escolhe o item; depois o monstro que usa a poção ou aprende o pergaminho.
+func _confirmar_bolsa() -> void:
+	var ids := _ids_bolsa()
+	if ids.is_empty():
+		Sons.tocar("menu_erro", 0.0, 0.0)
+		return
+	var id := ids[clampi(i_escolha, 0, ids.size() - 1)]
+	var tipo := CatalogoItens.tipo(id)
+	if nivel != Nivel.ESCOLHA:
+		if tipo in ["consumivel", "pergaminho"]:
+			nivel = Nivel.ESCOLHA
+			i_alvo = 0
+			Sons.tocar("menu_confirmar", 0.0, 0.0)
+		else:
+			Sons.tocar("menu_erro", 0.0, 0.0)
+			aviso = "Equipamentos ficam na aba Equipamentos." if CatalogoItens.eh_equipamento(id) else "Este item não pode ser usado aqui."
+		_desenhar()
+		return
+	var alvo: String = Progresso.equipe[i_alvo]
+	if tipo == "pergaminho":
+		if Progresso.ler_pergaminho(alvo, id):
+			Sons.tocar("pergaminho", 0.0, 0.0)
+			nivel = Nivel.PERSONAGEM
+		else:
+			Sons.tocar("menu_erro", 0.0, 0.0)
+			aviso = "%s já conhece esta magia." % alvo
+	elif Progresso.usar_consumivel(alvo, id):
+		Sons.tocar("pocao", 0.0, 0.0)
+		nivel = Nivel.PERSONAGEM
+	else:
+		Sons.tocar("menu_erro", 0.0, 0.0)
+		aviso = "%s não precisa disso agora." % alvo
+	_desenhar()
+
+
 func _voltar() -> void:
 	Sons.tocar("menu_voltar", 0.0, 0.0)
 	match nivel:
@@ -607,6 +696,7 @@ func _voltar() -> void:
 		Nivel.ESPACO:
 			nivel = Nivel.PERSONAGEM
 		_:
+			Sons.tocar("menu_fechar", 0.0, 0.0)
 			fechou.emit()
 			queue_free()
 			return

@@ -54,8 +54,18 @@ equipe **mantendo nome e tamanho**.
 
 Gerados por `ferramentas/gerar_sfx.py` (síntese simples), em `audio/sfx/`:
 `moeda`, `bau_abrir`, `compra`, `pergaminho`, `magia_fogo`, `magia_cristal`, `magia_cura`,
-`magia_arcana`, `onda_infernal`, `alavanca`, `descanso` (WAV mono). Podem ser trocados por
-gravações finais com o mesmo nome.
+`magia_arcana`, `onda_infernal`, `alavanca`, `descanso`, `item_pegar`, `minerar`,
+`cristal_quebra`, `flecha_zunido`, `flecha_impacto`, `spike_alerta`, `besta_disparo`,
+`golpe_pesado`, `colapso_carregar`, `colapso_explosao`, `salvar_jogo`, `inicio_jogo`, `voz`,
+`menu_abrir`, `menu_fechar`, `equipar`, `excluir`, `objetivo`, `titulo_fase`, `transicao_sala`,
+`saida_bloqueada`, `chave`, `cela_abrir`, `selo_quebra`, `furia`, `kobold_1..3` e os fundos em loop
+`ambiente_caverna` e `ambiente_tochas` (WAV mono; os fundos têm Loop marcado na importação).
+Podem ser trocados por gravações finais com o mesmo nome.
 
-Músicas que faltam (opcional): tema da biblioteca/prisões e tema do confronto final
-(hoje o combate final usa a música de combate padrão).
+Músicas sintetizadas por `ferramentas/gerar_musica.py` (provisórias, podem ser trocadas por
+`.ogg` com o mesmo nome): `tela_inicial`, `masmorra`, `misterio` (biblioteca e
+prisões) e `chefe` (confronto final), além de `kobolds`, `tensao`, `descanso` e
+`conclusao`. Todas são mono a 22 kHz e ficam comprimidas (QOA) no jogo exportado.
+
+Ícones gerados por código: `arte/ui/icones/picareta.png` e `cristal_dourado.png`
+(`python ferramentas/gerar_itens_masmorra1.py icones`).

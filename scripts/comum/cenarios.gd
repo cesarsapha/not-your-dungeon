@@ -24,6 +24,31 @@ const LISTA := {
 }
 
 
+## Música de cada sala (audio/musica/, geradas por ferramentas/gerar_musica.py).
+const MUSICAS := {
+	"sala_do_trono": "sala_do_trono",
+	"corredor": "masmorra", "camara_cristais": "masmorra", "sala_resgate": "masmorra",
+	"corredor_estreito": "masmorra", "sala_tesouros": "masmorra", "sala_comerciantes": "kobolds",
+	"corredor_biblioteca": "misterio", "biblioteca": "misterio",
+	"corredor_prisoes": "misterio", "cela_thyr": "misterio", "sala_final": "tensao",
+}
+
+
+## Som de fundo de cada sala (audio/sfx/): vento e gotas nas cavernas, fogo nas salas com tochas.
+const AMBIENTES := {
+	"sala_do_trono": "ambiente_tochas", "sala_comerciantes": "ambiente_tochas", "biblioteca": "ambiente_tochas",
+	"cela_thyr": "ambiente_tochas", "sala_tesouros": "ambiente_tochas",
+}
+
+
+static func ambiente(id: String) -> String:
+	return str(AMBIENTES.get(id, "ambiente_caverna"))
+
+
+static func musica(id: String) -> String:
+	return str(MUSICAS.get(id, "masmorra"))
+
+
 static func caminho_definitivo(id: String) -> String:
 	return PASTA + id + ".png"
 

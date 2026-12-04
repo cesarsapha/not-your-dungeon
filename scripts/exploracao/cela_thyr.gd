@@ -27,6 +27,10 @@ const AREA := [
 const POS_THYR := Vector2(640, 299)
 const POS_SELO := Vector2(640, 352)
 const POS_BRASEIRO := Vector2(405, 455)
+## Um dos kobolds comerciantes seguiu a equipe: última loja antes do chefe, para as moedas
+## ganhas na biblioteca e nas prisões terem uso.
+const POS_KOBOLD := Vector2(870, 478)
+const VENDEDOR := "res://arte/personagens/npcs/vendedor.png"
 
 var thyr_preso: AnimatedSprite2D
 var braseiro: Decoracao
@@ -39,10 +43,17 @@ func _ready() -> void:
 
 	if not recrutado:
 		thyr_preso = pose(FOLHA_THYR, 118.0, POS_THYR, "especial")
+	else:
+		Sons.tocar_musica("descanso", 1.5)     # um respiro antes do confronto final
 	if aberta:
 		_atualizar_selo()
 	braseiro = Decoracao.criar(Decoracao.Tipo.BRASEIRO, POS_BRASEIRO, Vector2(56, 70), Progresso.tem("braseiro_aceso"))
 	mundo.add_child(braseiro)
+	var kobold := imagem(VENDEDOR, 92.0, POS_KOBOLD, true)
+	if kobold:
+		kobold.modulate = Color(0.9, 0.88, 0.88)
+		jogador.obstaculos.append(Rect2(POS_KOBOLD + Vector2(-28, -22), Vector2(56, 28)))
+		adicionar_interacao(POS_KOBOLD + Vector2(0, 32), "Negociar com o kobold", _negociar, 80.0)
 
 	adicionar_interacao(Vector2(640, 378), _texto_thyr, _falar_thyr, 95.0)
 	adicionar_interacao(POS_SELO, func() -> String:
@@ -98,6 +109,7 @@ func _falar_thyr() -> void:
 		thyr_preso.get_parent().queue_free()
 		thyr_preso = null
 		Progresso.recrutar("Thyr")
+		Sons.tocar_musica("descanso", 2.5)
 		var ultimo: Node2D = seguidores.get("Gordot", jogador)
 		var thyr := adicionar_seguidor("Thyr", ultimo, pos)
 		thyr.reposicionar(pos + Vector2(0, 50))
@@ -109,7 +121,7 @@ func _falar_thyr() -> void:
 
 func _romper_selo() -> void:
 	Progresso.marcar("cela_aberta")
-	Sons.tocar("alavanca", 0.0, 0.0)
+	Sons.tocar("selo_quebra", 0.0, 0.0)
 	await get_tree().create_timer(0.3).timeout
 	_atualizar_selo()
 	await mensagem("O selo mágico se desfez!", 1.4)
@@ -154,3 +166,19 @@ func _descansar() -> void:
 	Progresso.descansar()
 	Sons.tocar("descanso", 0.0, 0.0)
 	await mensagem("Descanso junto ao fogo: MP de toda a equipe restaurado.", 2.0)
+
+
+func _negociar() -> void:
+	Sons.tocar("kobold", -3.0, 0.08)
+	if not Progresso.tem("cela_kobold_conversa"):
+		Progresso.marcar("cela_kobold_conversa")
+		await falar([
+			["Kobold", "Sss! Achou que só tinha um de nós? Meus irmãos ficaram com a banca."],
+			["Kobold", "O líder dos mercenários está logo ali. Quem vai enfrentá-lo precisa de poções..."],
+		])
+	var loja := Loja.new()
+	add_child(loja)
+	if autoteste:
+		loja.queue_free()
+	else:
+		await loja.fechou

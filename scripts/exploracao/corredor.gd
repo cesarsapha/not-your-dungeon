@@ -21,6 +21,11 @@ var aviso: Label
 
 
 func _ready() -> void:
+	Sons.tocar_musica(Cenarios.musica("corredor"), 1.5)
+	Sons.tocar_ambiente(Cenarios.ambiente("corredor"))
+	var hud := HudExploracao.new()
+	add_child(hud)
+	hud.fonte_objetivo = _objetivo
 
 	# Carregar cenário
 	var fundo := Sprite2D.new()
@@ -78,9 +83,9 @@ func _ready() -> void:
 
 
 func _criar_aviso() -> void:
-	aviso = Label.new()
+	aviso = AvisoTexto.new()
 	aviso.add_theme_font_size_override("font_size", 20)
-	aviso.add_theme_color_override("font_color", Color.WHITE)
+	aviso.add_theme_color_override("font_color", EstiloUI.TEXTO)
 	aviso.add_theme_color_override("font_outline_color", Color.BLACK)
 	aviso.add_theme_constant_override("outline_size", 5)
 	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -98,7 +103,7 @@ func _mostrar_aviso(texto: String) -> void:
 
 # Visualização temporária das colisões
 func _draw() -> void:
-	if not MOSTRAR_COLISAO:
+	if not (MOSTRAR_COLISAO or get_tree().has_meta("revisao_salas")):
 		return
 
 	if jogador == null:
@@ -125,6 +130,7 @@ func _process(_delta: float) -> void:
 	elif AREA_SAIDA.has_point(jogador.position):
 		# Bloqueia a movimentação durante a troca de cena.
 		jogador.bloqueado = true
+		Sons.tocar("transicao_sala", 0.0, 0.04)
 		get_tree().change_scene_to_file(PROXIMA_CENA)
 	elif aviso.visible and not aviso.text.begins_with("Picareta"):
 		aviso.hide()
@@ -138,9 +144,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if is_instance_valid(picareta) and picareta.perto(jogador.position):
 		get_tree().set_meta("picareta_coletada", true)
+		# A picareta vira item-chave da bolsa (menu [C] > Bolsa)
+		Progresso.adicionar_item("picareta")
+		Sons.tocar("item_pegar", 0.0, 0.0)
 		picareta.coletar()
 		picareta = null
 		_mostrar_aviso("Picareta obtida!")
 		await get_tree().create_timer(1.5).timeout
 		if is_instance_valid(aviso):
 			aviso.hide()
+
+
+func _objetivo() -> String:
+	if get_tree().get_meta("picareta_coletada", false):
+		return "seguir pelo corredor até a câmara dos cristais"
+	return "pegar a picareta caída no corredor"

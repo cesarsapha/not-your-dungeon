@@ -28,7 +28,9 @@ var animal: Sprite2D
 
 
 func _ready() -> void:
-	montar("sala_comerciantes", PackedVector2Array(AREA), Vector2(390, 310), true)
+	# Continuidade: quem sai da sala de tesouros pela porta oeste chega pela passagem leste;
+	# a saída é a caverna a noroeste, que dá no arco leste do corredor da biblioteca.
+	montar("sala_comerciantes", PackedVector2Array(AREA), Vector2(995, 520), true)
 
 	# Vendedor junto à bancada e animal acomodado sobre o tapete.
 	vendedor = imagem(VENDEDOR, 105.0, Vector2(746, 390))
@@ -50,7 +52,7 @@ func _ready() -> void:
 	adicionar_interacao(Vector2(430, 475), func() -> String:
 		return "Afagar o animal de carga", _afagar_animal, 80.0)
 
-	adicionar_saida(Rect2(988, 475, 48, 50), PROXIMA_CENA)
+	adicionar_saida(Rect2(345, 266, 62, 46), PROXIMA_CENA)
 	hud.objetivo("negociar com os kobolds e seguir para a biblioteca")
 
 	if not Progresso.tem("comerciantes_visto"):
@@ -63,6 +65,7 @@ func _ready() -> void:
 
 
 func _falar_vendedor() -> void:
+	Sons.tocar("kobold", -3.0, 0.08)
 	_trocar_vendedor(VENDEDOR_OFERTA)
 	if not Progresso.tem("comerciantes_conversa"):
 		Progresso.marcar("comerciantes_conversa")
@@ -92,6 +95,7 @@ func _trocar_vendedor(caminho: String) -> void:
 
 
 func _afagar_animal() -> void:
+	Sons.tocar("saida_bloqueada", 2.0, 0.2, 0.6)      # bufada grave do animal
 	if not Progresso.tem("animal_moeda"):
 		Progresso.marcar("animal_moeda")
 		Progresso.ganhar_dinheiro(5)

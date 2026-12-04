@@ -30,13 +30,34 @@ var roteiro := [
 	["19_pausa", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "thyr", "pausa"]],
 	["20_pausa_confirmar", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "thyr", "pausa", "confirmar_saida"]],
 	["21_pausa_combate", "res://cenas/combate.tscn", ["encontro:final", "thyr", "pausa"]],
+	["22_sala_trono", "res://cenas/sala_do_trono.tscn", []],
+	["23_corredor", "res://cenas/corredor.tscn", []],
+	["24_camara_cristais", "res://cenas/camara_cristais.tscn", ["meta:picareta_coletada"]],
+	["25_sala_resgate", "res://cenas/sala_resgate.tscn", []],
+	["26_tesouros_atras_pilar", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "pos:478,430"]],
+	["27_aviso_interacao", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "pos:620,362"]],
+	# Saves (arquivos próprios user://save_captura_*, apagados no fim)
+	["28_saves_salvar", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "saves:salvar"]],
+	["29_saves_carregar", "res://cenas/cela_thyr.tscn", ["cela_visto", "thyr", "saves:carregar"]],
+	["30_saves_excluir", "res://cenas/cela_thyr.tscn", ["cela_visto", "thyr", "saves:excluir"]],
+	["31_tela_inicial_saves", "res://cenas/tela_inicial.tscn", ["saves:"]],
+	["32_pausa_opcoes", "res://cenas/sala_tesouros.tscn", ["tesouros_visto", "pausa", "opcoes"]],
+	["33_menu_pausa_completo", "res://cenas/cela_thyr.tscn", ["cela_visto", "thyr", "pausa"]],
 ]
+## --so=22,23  captura só os passos com esses prefixos.
+var filtro: PackedStringArray = []
+## --colisao  desenha a área caminhável, obstáculos e saídas (revisão das salas).
+var colisao := false
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--saida="):
 			saida = arg.get_slice("=", 1)
+		elif arg == "--colisao":
+			colisao = true
+		elif arg.begins_with("--so="):
+			filtro = arg.get_slice("=", 1).split(",")
 	DirAccess.make_dir_recursive_absolute(saida)
 	if has_meta("condutor"):
 		_rodar.call_deferred()
@@ -51,16 +72,25 @@ func _ready() -> void:
 func _rodar() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for passo in roteiro:
+		if not filtro.is_empty() and not str(passo[0]).left(2) in filtro:
+			continue
 		Progresso.reiniciar()
 		for chave in get_tree().get_meta_list():
 			get_tree().remove_meta(chave)
 		Progresso.recrutar("Gordot")
-		var extras: Array = passo[2]
+		if colisao:
+			get_tree().set_meta("revisao_salas", true)
+		var extras: Array = passo[2].duplicate()
+		if extras.any(func(x: String) -> bool: return x.begins_with("saves:")):
+			Salvamento.prefixo = "user://save_captura"
+			Salvamento.ativo = true
+		else:
+			Salvamento.ativo = false
 		for e: String in extras:
 			if e == "thyr":
 				Progresso.recrutar("Thyr")
-				Progresso.aprender_magia("Estilhaço de Cristal")
-				Progresso.aprender_magia("Luz Restauradora")
+				Progresso.aprender_magia("Spike", "Estilhaço de Cristal")
+				Progresso.aprender_magia("Gordot", "Luz Restauradora")
 				Progresso.adicionar_item("espada_enferrujada")
 				Progresso.equipar("Spike", "espada_enferrujada")
 				Progresso.ganhar_dinheiro(85)
@@ -68,13 +98,36 @@ func _rodar() -> void:
 					Progresso.adicionar_item(item)
 			elif e.begins_with("encontro:"):
 				get_tree().set_meta("encontro", e.get_slice(":", 1))
+			elif e.begins_with("meta:"):
+				get_tree().set_meta(e.get_slice(":", 1), true)
 			elif e == "conclusao":
 				get_tree().set_meta("fase_concluida", "masmorra_1")
-			elif not e in ["menu", "loja", "escolher", "pausa", "confirmar_saida"] and not e.begins_with("aba:"):
+			elif not e in ["menu", "loja", "escolher", "pausa", "confirmar_saida", "opcoes"] and not e.begins_with("aba:") and not e.begins_with("pos:") and not e.begins_with("saves:"):
 				Progresso.marcar(e)
 		get_tree().change_scene_to_file(passo[1])
 		await get_tree().create_timer(1.6 if passo[0] != "15_encerramento" else 5.0).timeout
 		var cena := get_tree().current_scene
+		for e: String in extras:
+			if e.begins_with("saves:") and e != "saves:":
+				# Saves de exemplo nos espaços 1 e 3 (o automático já foi feito ao entrar)
+				Salvamento.salvar("1")
+				Progresso.ganhar_dinheiro(40)
+				Salvamento.salvar("3")
+				var tela := TelaSaves.criar("salvar" if e == "saves:salvar" else "carregar")
+				get_tree().root.add_child(tela)
+				if e == "saves:excluir":
+					tela.indice = tela.slots.find("3")
+					tela._confirmar()
+					tela._executar("excluir")
+				await get_tree().create_timer(0.4).timeout
+				extras.append("_fechar_saves")
+				set_meta("tela_saves", tela)
+			if e.begins_with("pos:") and cena is SalaBase:
+				var xy := e.get_slice(":", 1).split(",")
+				cena.jogador.position = Vector2(float(xy[0]), float(xy[1]))
+				for sg: Seguidor in cena.seguidores.values():
+					sg.reposicionar(cena.jogador.position + Vector2(40, -10))
+				await get_tree().create_timer(0.3).timeout
 		if "menu" in extras and cena is SalaBase:
 			var menu := MenuEquipe.new()
 			cena.add_child(menu)
@@ -94,6 +147,12 @@ func _rodar() -> void:
 			if "confirmar_saida" in extras:
 				pausa._escolher(pausa.opcoes.size() - 2)
 			await get_tree().create_timer(0.4).timeout
+		var opcoes: TelaOpcoes = null
+		if "opcoes" in extras:
+			opcoes = TelaOpcoes.new()
+			opcoes.indice = 1
+			get_tree().root.add_child(opcoes)
+			await get_tree().create_timer(0.4).timeout
 		if "loja" in extras and cena is SalaBase:
 			Progresso.ganhar_dinheiro(120)
 			cena.add_child(Loja.new())
@@ -102,6 +161,14 @@ func _rodar() -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(saida.path_join(passo[0] + ".png"))
 		print("captura: ", passo[0])
+		if opcoes:
+			opcoes.queue_free()
 		if pausa:
 			pausa.fechar()
+		if has_meta("tela_saves") and is_instance_valid(get_meta("tela_saves")):
+			(get_meta("tela_saves") as TelaSaves).queue_free()
+			remove_meta("tela_saves")
+	for slot in Salvamento.TODOS:
+		if Salvamento.prefixo == "user://save_captura":
+			Salvamento.apagar(slot)
 	get_tree().quit()

@@ -54,7 +54,7 @@ class Condutor extends Node:
 	func _nova_cena(cena: Node) -> void:
 		var nome := _nome_cena()
 		cenas_visitadas.append(nome)
-		print("CENA: %s  (moedas %d, equipe %s, magias %s)" % [nome, Progresso.dinheiro, Progresso.equipe, Progresso.grimorio])
+		print("CENA: %s  (moedas %d, equipe %s, magias %s)" % [nome, Progresso.dinheiro, Progresso.equipe, Progresso.magias_aprendidas])
 		await get_tree().create_timer(0.3).timeout
 		if not is_instance_valid(cena) or cena != get_tree().current_scene:
 			return
@@ -70,7 +70,10 @@ class Condutor extends Node:
 				await get_tree().process_frame
 			if cena.id_tela == "masmorra_1":
 				await cena.continuar()
-				await get_tree().create_timer(0.5).timeout
+				# Espera a tela inicial aparecer de fato (até 3 s de jogo real)
+				var limite := Time.get_ticks_msec() + 3000
+				while not "tela_inicial" in cenas_visitadas and Time.get_ticks_msec() < limite:
+					await get_tree().process_frame
 				_verificar_fim()
 			else:
 				cena.continuar()

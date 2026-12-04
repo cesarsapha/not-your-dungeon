@@ -12,6 +12,8 @@ const PROXIMA_CENA := "res://cenas/sala_resgate.tscn"
 # Configurações de interação.
 const DISTANCIA_INTERACAO := 55.0
 const PICARETADAS_EMBOSCADA := 3
+# Easter egg (GDD): quem continuar minerando ganha o Cristal Dourado na 8ª picaretada.
+const PICARETADAS_EASTER_EGG := 8
 
 # Visualização dos limites de movimentação.
 const MOSTRAR_COLISAO := false
@@ -37,6 +39,15 @@ var flecha: Sprite2D
 
 
 func _ready() -> void:
+	Sons.tocar_musica(Cenarios.musica("camara_cristais"), 1.2)
+	Sons.tocar_ambiente(Cenarios.ambiente("camara_cristais"))
+	var hud := HudExploracao.new()
+	add_child(hud)
+	hud.fonte_objetivo = _objetivo
+	# A emboscada já aconteceu (voltando por um save): a passagem continua liberada
+	if get_tree().get_meta("emboscada_camara", false):
+		emboscada_ativada = true
+		picaretadas = PICARETADAS_EMBOSCADA
 	# -------------------------------------------------- Cenário
 
 	var fundo := Sprite2D.new()
@@ -128,9 +139,9 @@ func _coordenada(ponto: Vector2) -> Vector2:
 
 # Cria o texto utilizado nas interações com o cenário.
 func _criar_aviso() -> void:
-	aviso = Label.new()
+	aviso = AvisoTexto.new()
 	aviso.add_theme_font_size_override("font_size", 20)
-	aviso.add_theme_color_override("font_color", Color.WHITE)
+	aviso.add_theme_color_override("font_color", EstiloUI.TEXTO)
 	aviso.add_theme_color_override("font_outline_color", Color.BLACK)
 	aviso.add_theme_constant_override("outline_size", 5)
 	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -179,8 +190,8 @@ func _process(_delta: float) -> void:
 		ponto_saida
 	) <= DISTANCIA_INTERACAO
 
-	if perto_cristal and not emboscada_ativada:
-		if get_tree().get_meta("picareta_coletada", false):
+	if perto_cristal and _pode_minerar():
+		if _tem_picareta():
 			_mostrar_aviso("[Z] Minerar")
 		else:
 			_mostrar_aviso("Preciso de uma picareta para minerar.")
@@ -189,6 +200,7 @@ func _process(_delta: float) -> void:
 		if emboscada_ativada:
 			# Libera a passagem somente após a emboscada.
 			jogador.bloqueado = true
+			Sons.tocar("transicao_sala", 0.0, 0.04)
 			get_tree().change_scene_to_file(PROXIMA_CENA)
 		else:
 			_mostrar_aviso("Preciso coletar os cristais.")
@@ -209,12 +221,21 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.physical_keycode != KEY_Z:
 		return
 
-	if jogador == null or minerando or emboscada_ativada:
+	if jogador == null or minerando or not _pode_minerar():
 		return
 
 	if jogador.position.distance_to(ponto_mineracao) <= DISTANCIA_INTERACAO:
-		if get_tree().get_meta("picareta_coletada", false):
+		if _tem_picareta():
 			_minerar()
+
+
+func _tem_picareta() -> bool:
+	return get_tree().get_meta("picareta_coletada", false) or Progresso.quantidade_de("picareta") > 0
+
+
+## Depois da flecha ainda dá para minerar, até achar o Cristal Dourado (easter egg).
+func _pode_minerar() -> bool:
+	return not get_tree().get_meta("cristal_dourado_obtido", false)
 
 
 # -------------------------------------------------- Mineração
@@ -242,13 +263,19 @@ func _minerar() -> void:
 	# Aguarda os três quadros da mineração (5 FPS).
 	# Evita que o jogador fique bloqueado caso o sinal
 	# de conclusão da animação não seja emitido.
-	await get_tree().create_timer(0.6).timeout
+	# O golpe da picareta acerta o cristal no segundo quadro.
+	await get_tree().create_timer(0.25).timeout
+	Sons.tocar("minerar", 0.0, 0.08)
+	_lascas()
+	await get_tree().create_timer(0.35).timeout
 
 	picaretadas += 1
 
 	# Na terceira picaretada, inicia a emboscada.
 	if picaretadas == PICARETADAS_EMBOSCADA:
 		await _ativar_emboscada()
+	elif picaretadas == PICARETADAS_EASTER_EGG:
+		await _achar_cristal_dourado()
 
 	# Devolve o controle ao jogador.
 	jogador.interagindo = false
@@ -260,6 +287,8 @@ func _minerar() -> void:
 
 func _ativar_emboscada() -> void:
 	emboscada_ativada = true
+	get_tree().set_meta("emboscada_camara", true)
+	Sons.tocar_musica("tensao", 0.4)
 
 	# Pequena pausa antes do disparo.
 	await get_tree().create_timer(0.2).timeout
@@ -277,6 +306,7 @@ func _ativar_emboscada() -> void:
 	flecha.rotation = (destino - origem).angle() + PI
 
 	flecha.show()
+	Sons.tocar("flecha_zunido", 0.0, 0.0)
 
 	# Anima o deslocamento da flecha.
 	var disparo := create_tween()
@@ -289,9 +319,12 @@ func _ativar_emboscada() -> void:
 	)
 
 	await disparo.finished
+	Sons.tocar("flecha_impacto", 0.0, 0.0)
+	_lascas()
 
 	# Spike reage à presença dos invasores.
 	FolhaSprites.posar(jogador.anim, "alerta")
+	Sons.tocar("spike_alerta", 0.0, 0.0)
 
 	_mostrar_aviso("?!")
 
@@ -300,11 +333,30 @@ func _ativar_emboscada() -> void:
 	aviso.hide()
 
 
+# -------------------------------------------------- Easter egg
+
+func _achar_cristal_dourado() -> void:
+	get_tree().set_meta("cristal_dourado_obtido", true)
+	Sons.tocar("cristal_quebra", 0.0, 0.0)
+	EfeitosCombate.explosao(self, ponto_mineracao + Vector2(-20, -40), Color(1.0, 0.85, 0.3), 36, 170.0)
+	Progresso.adicionar_item("cristal_dourado")
+	await get_tree().create_timer(0.4).timeout
+	Sons.tocar("vitoria", -4.0, 0.0)
+	_mostrar_aviso("Cristal Dourado obtido! (acessório)")
+	await get_tree().create_timer(2.2).timeout
+	aviso.hide()
+
+
+## Lascas de cristal a cada picaretada.
+func _lascas() -> void:
+	EfeitosCombate.explosao(self, ponto_mineracao + Vector2(-25, -45), Color(0.55, 0.95, 1.0), 10, 90.0)
+
+
 # -------------------------------------------------- Depuração
 
 # Visualiza a área caminhável e os pontos de interação.
 func _draw() -> void:
-	if not MOSTRAR_COLISAO or jogador == null:
+	if not (MOSTRAR_COLISAO or get_tree().has_meta("revisao_salas")) or jogador == null:
 		return
 
 	var pontos := jogador.area_caminhavel.duplicate()
@@ -315,3 +367,11 @@ func _draw() -> void:
 
 	draw_circle(ponto_mineracao, 6.0, Color.YELLOW)
 	draw_circle(ponto_saida, 6.0, Color.CYAN)
+
+
+func _objetivo() -> String:
+	if emboscada_ativada:
+		return "descobrir quem atirou: siga pela passagem do alto, à direita"
+	if not _tem_picareta():
+		return "achar uma picareta para minerar os cristais"
+	return "minerar o cristal grande com a picareta"

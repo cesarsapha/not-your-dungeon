@@ -37,6 +37,8 @@ var jogador: Jogador
 ## nome -> Seguidor (Gordot, Thyr...)
 var seguidores := {}
 var hud: HudExploracao
+## Setas das saídas (acendem com o jogador por perto).
+var marcadores_saida: Array[Node2D] = []
 var dialogo: CaixaDialogo
 var aviso: Label
 var cortina: ColorRect
@@ -62,6 +64,8 @@ func montar(id: String, area: PackedVector2Array, entrada: Vector2, em_tela := f
 	autoteste = "--autoteste" in OS.get_cmdline_user_args()
 	RenderingServer.set_default_clear_color(Color(0.04, 0.05, 0.07))
 	id_cenario = id
+	Sons.tocar_musica(Cenarios.musica(id), 1.2)
+	Sons.tocar_ambiente(Cenarios.ambiente(id))
 	mostrar_colisao = mostrar_colisao or get_tree().has_meta("revisao_salas")
 	var fundo := Cenarios.montar(self, id)
 	fundo_cenario = fundo
@@ -82,12 +86,8 @@ func montar(id: String, area: PackedVector2Array, entrada: Vector2, em_tela := f
 	mundo.add_child(jogador)
 	_criar_seguidores()
 
-	aviso = Label.new()
-	aviso.add_theme_font_size_override("font_size", 20)
-	aviso.add_theme_color_override("font_color", Color.WHITE)
-	aviso.add_theme_color_override("font_outline_color", Color.BLACK)
-	aviso.add_theme_constant_override("outline_size", 5)
-	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aviso = AvisoTexto.new()
+	aviso.add_theme_font_size_override("font_size", 19)
 	aviso.size = Vector2(520, 30)
 	aviso.z_index = 30
 	aviso.hide()
@@ -178,6 +178,28 @@ func imagem(caminho: String, altura: float, pos: Vector2, espelhar := false) -> 
 
 # ---------------------------------------------------------------- Conteúdo da sala
 
+## Profundidade: recorta um pedaço do cenário (pilar, arco...) e o desenha por cima de quem
+## estiver ATRÁS dele. `regiao` em coordenadas da tela; `base_y` é a linha do chão do objeto:
+## personagens com os pés acima dela (mais ao fundo) ficam escondidos pelo recorte.
+func adicionar_oclusor(regiao: Rect2, base_y: float) -> Sprite2D:
+	if fundo_cenario == null or fundo_cenario.texture == null:
+		return null
+	var apoio := Node2D.new()
+	apoio.position = Vector2(0, base_y)
+	mundo.add_child(apoio)
+	var recorte := Sprite2D.new()
+	recorte.texture = fundo_cenario.texture
+	recorte.centered = false
+	recorte.region_enabled = true
+	recorte.region_rect = Rect2((regiao.position - Vector2(deslocamento, 0)) / escala, regiao.size / escala)
+	recorte.scale = Vector2(escala, escala)
+	recorte.position = regiao.position - apoio.position
+	recorte.modulate = fundo_cenario.modulate
+	recorte.texture_filter = fundo_cenario.texture_filter
+	apoio.add_child(recorte)
+	return recorte
+
+
 ## Interação com Z. texto pode ser String ou Callable que devolve String ("" = sem interação).
 func adicionar_interacao(pos: Vector2, texto: Variant, acao: Callable, raio := 75.0) -> Dictionary:
 	var i := {"pos": pos, "raio": raio, "texto": texto, "acao": acao, "ligada": true}
@@ -189,7 +211,7 @@ func adicionar_interacao(pos: Vector2, texto: Variant, acao: Callable, raio := 7
 func adicionar_saida(area: Rect2, cena: String, pode := Callable(), texto_bloqueio := "", marcador := true) -> void:
 	saidas.append({"area": area, "cena": cena, "pode": pode, "aviso": texto_bloqueio})
 	if marcador:
-		_marcador_saida(area.get_center())
+		_marcador_saida(area)
 	queue_redraw()
 
 
@@ -249,10 +271,7 @@ func adicionar_bau(marca: String, pos: Vector2, conteudo: Dictionary) -> Bau:
 func receber_item(id: String) -> void:
 	Progresso.adicionar_item(id)
 	if CatalogoItens.tipo(id) == "pergaminho":
-		Sons.tocar("pergaminho", 0.0, 0.0)
-		var magia := str(CatalogoItens.dados(id).magia)
-		await mensagem("Magia aprendida: %s!" % magia, 1.8)
-		await mensagem("Equipe as magias no menu [C].", 1.4)
+		await _ler_pergaminho_agora(id)
 	elif CatalogoItens.eh_equipamento(id):
 		Sons.tocar("menu_confirmar", 0.0, 0.0)
 		await mensagem("Obteve %s! (%s)" % [CatalogoItens.nome(id), CatalogoItens.texto_bonus(id)], 1.8)
@@ -262,6 +281,30 @@ func receber_item(id: String) -> void:
 	else:
 		Sons.tocar("menu_confirmar", 0.0, 0.0)
 		await mensagem("Obteve %s!" % CatalogoItens.nome(id), 1.4)
+
+
+## Pergaminho recém-pego: cada um ensina UM monstro. Pergunta quem aprende (ou guarda na bolsa
+## para ler depois no menu [C] > Bolsa, por exemplo quando o Thyr entrar na equipe).
+func _ler_pergaminho_agora(id: String) -> void:
+	Sons.tocar("pergaminho", 0.0, 0.0)
+	var magia := str(CatalogoItens.dados(id).magia)
+	var detalhes := {}
+	for nome in Progresso.equipe:
+		detalhes[nome] = "já conhece" if magia in Progresso.magias_conhecidas(nome) else "%d magias" % Progresso.magias_conhecidas(nome).size()
+	bloquear()
+	var janela := EscolhaMonstro.criar("Quem vai aprender %s?" % magia, detalhes)
+	add_child(janela)
+	var escolhido: String = await janela.escolheu
+	liberar()
+	if escolhido == "":
+		await mensagem("Pergaminho guardado na bolsa (menu [C] > Bolsa).", 1.8)
+	elif Progresso.ler_pergaminho(escolhido, id):
+		await mensagem("%s aprendeu %s!" % [escolhido, magia], 1.8)
+		if not Progresso.tem("dica_magias"):
+			Progresso.marcar("dica_magias")
+			await mensagem("Equipe as magias no menu [C] > Magias.", 1.4)
+	else:
+		await mensagem("%s já conhece essa magia. Pergaminho guardado na bolsa." % escolhido, 1.8)
 
 
 # ---------------------------------------------------------------- Fluxo
@@ -303,6 +346,8 @@ func mensagem(texto: String, duracao := 1.5) -> void:
 
 
 func _mostrar_aviso(texto: String) -> void:
+	if not aviso.visible or aviso.text != texto:
+		Sons.tocar("saida_bloqueada", -2.0, 0.05)
 	aviso.text = texto
 	aviso.position = jogador.position + Vector2(-260, -150)
 	aviso.show()
@@ -315,6 +360,7 @@ func ir_para(cena: String) -> void:
 	saindo = true
 	jogador.bloqueado = true
 	aviso.hide()
+	Sons.tocar("transicao_sala", 0.0, 0.04)
 	var t := create_tween()
 	t.tween_property(cortina, "color:a", 1.0, 0.45)
 	await t.finished
@@ -332,6 +378,10 @@ func iniciar_combate(encontro: String, titulo: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	if jogador != null:
+		for m in marcadores_saida:
+			var perto := jogador.position.distance_to(m.position) < 220.0
+			m.modulate.a = move_toward(m.modulate.a, 0.95 if perto else 0.3, _delta * 2.5)
 	if jogador == null or ocupado():
 		return
 	_pegar_moedas()
@@ -401,7 +451,7 @@ func _unhandled_input(evento: InputEvent) -> void:
 
 func abrir_menu_equipe() -> void:
 	bloquear()
-	Sons.tocar("menu_confirmar", 0.0, 0.0)
+	Sons.tocar("menu_abrir", 0.0, 0.0)
 	var menu := MenuEquipe.new()
 	add_child(menu)
 	await menu.fechou
@@ -411,16 +461,34 @@ func abrir_menu_equipe() -> void:
 # ---------------------------------------------------------------- Visual auxiliar
 
 ## Losango pulsante indicando uma saída.
-func _marcador_saida(pos: Vector2) -> void:
-	var m := Polygon2D.new()
-	m.polygon = PackedVector2Array([Vector2(0, -12), Vector2(9, 0), Vector2(0, 12), Vector2(-9, 0)])
-	m.color = Color(1.0, 0.85, 0.45, 0.8)
-	m.position = pos + Vector2(0, -20)
-	m.z_index = 5
-	add_child(m)
+## Indicador de saída: duas setas suaves no chão apontando para fora da sala (no lugar do
+## antigo losango amarelo). Ficam quase apagadas e acendem quando o jogador se aproxima.
+func _marcador_saida(area: Rect2) -> void:
+	var centro := area.get_center()
+	var fora := centro - Vector2(640, 400)
+	var direcao := Vector2(signf(fora.x), 0) if absf(fora.x) / 640.0 > absf(fora.y) / 360.0 else Vector2(0, signf(fora.y))
+	if direcao == Vector2.ZERO:
+		direcao = Vector2.DOWN
+	var marcador := Node2D.new()
+	marcador.position = centro - direcao * 26.0
+	marcador.rotation = direcao.angle()
+	marcador.z_index = 1
+	add_child(marcador)
+	for i in 2:
+		var seta := Line2D.new()
+		seta.points = PackedVector2Array([Vector2(-7, -11), Vector2(4, 0), Vector2(-7, 11)])
+		seta.width = 4.0
+		seta.default_color = Color(EstiloUI.CRISTAL, 0.9 - i * 0.3)
+		seta.joint_mode = Line2D.LINE_JOINT_ROUND
+		seta.begin_cap_mode = Line2D.LINE_CAP_ROUND
+		seta.end_cap_mode = Line2D.LINE_CAP_ROUND
+		seta.position = Vector2(i * 14, 0)
+		marcador.add_child(seta)
+	marcador.modulate.a = 0.25
 	var t := create_tween().set_loops()
-	t.tween_property(m, "modulate:a", 0.25, 0.7)
-	t.tween_property(m, "modulate:a", 1.0, 0.7)
+	t.tween_property(marcador, "position", marcador.position + direcao * 10.0, 0.8).set_trans(Tween.TRANS_SINE)
+	t.tween_property(marcador, "position", marcador.position, 0.8).set_trans(Tween.TRANS_SINE)
+	marcadores_saida.append(marcador)
 
 
 func _draw() -> void:

@@ -4,7 +4,8 @@ extends RefCounted
 ## Mudem os números aqui para balancear preços e bônus.
 ##
 ## Campos de cada item:
-##   nome, tipo ("consumivel", "arma", "armadura", "acessorio", "pergaminho"),
+##   nome, tipo ("consumivel", "arma", "armadura", "acessorio", "pergaminho", "chave"),
+##   (itens "chave" — como a picareta — não são vendidos nem usados: ficam na bolsa)
 ##   preco (compra na loja; a venda paga metade), descricao, icone (arte/ui/icones/<id>.png)
 ##   bonus: { "ataque", "defesa", "hp", "mp", "magia" (poder mágico), "resistencia", "velocidade" }
 ##   cura_hp / cura_mp (consumíveis), magia (pergaminhos: nome da magia ensinada)
@@ -77,6 +78,16 @@ const ITENS := {
 		"nome": "Cristal Oculto", "tipo": "acessorio", "preco": 90,
 		"bonus": {"magia": 5, "resistencia": 4, "hp": 10},
 		"descricao": "Escondido entre os livros da biblioteca. Brilha com luz própria.",
+	},
+	"cristal_dourado": {
+		"nome": "Cristal Dourado", "tipo": "acessorio", "preco": 120,
+		"bonus": {"ataque": 3, "defesa": 3, "velocidade": 1, "magia": 3},
+		"descricao": "O cristal que o Imperador queria para o trono. Saiu na oitava picaretada.",
+	},
+	# ---------------------------------------------------------------- Itens-chave
+	"picareta": {
+		"nome": "Picareta de Ferro", "tipo": "chave", "preco": 0,
+		"descricao": "Achada no corredor. Serve para minerar os cristais do Abismo.",
 	},
 	# ---------------------------------------------------------------- Pergaminhos
 	"pergaminho_cristal": {

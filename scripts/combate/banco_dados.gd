@@ -84,7 +84,7 @@ static func mercenario_lacaio(numero: int) -> DadosUnidade:
 	d.tamanho = Vector2(150, 140)
 	d.espelhar = true
 	var pesado := _habilidade("Golpe Pesado", 0, 1.25, "Um golpe de espada mais forte.")
-	pesado.som = "ataque_espada"
+	pesado.som = "golpe_pesado"
 	d.habilidades.assign([pesado])
 	return d
 
@@ -93,9 +93,9 @@ static func mercenario_arqueiro() -> DadosUnidade:
 	d.textura = _textura("res://arte/inimigos/mercenario_arqueiro.png")
 	d.animacoes = "res://arte/inimigos/mercenario_arqueiro_sprites"
 	d.espelhar = true
-	# Não há som exclusivo de besta; usa o som de ataque existente.
+	d.som_ataque = "besta_disparo"
 	var perfurante := _habilidade("Disparo Perfurante", 0, 1.3, "Disparo de besta reforçado.")
-	perfurante.som = "ataque_espada"
+	perfurante.som = "besta_disparo"
 	d.habilidades.assign([perfurante])
 	return d
 
@@ -117,7 +117,7 @@ static func mercenario_mago(numero: int) -> DadosUnidade:
 
 
 static func mercenario_lider() -> DadosUnidade:
-	var d := _unidade("Líder", false, 190, 0, 30, 8, 6, Color(0.55, 0.58, 0.65), Vector2(80, 125))
+	var d := _unidade("Líder", false, 190, 0, 33, 9, 6, Color(0.55, 0.58, 0.65), Vector2(80, 125))
 	d.nivel = 2
 	# Provisório: ainda não há sprite do líder (maça de duas mãos); usa o mercenário maior
 	d.textura = _textura("res://arte/inimigos/mercenario_chefe.png")
@@ -191,7 +191,8 @@ static func combos() -> Array[Combo]:
 	c.primeiro_habilidade = "Investida Esmeralda"
 	c.segundo_unidade = "Gordot"
 	c.segundo_habilidade = "Impacto Colossal"
-	c.multiplicador = 0.8
+	# 0,8 deixava o combo forte demais (cerca de 30 em TODOS os inimigos, somado aos dois golpes)
+	c.multiplicador = 0.65
 	var lista: Array[Combo] = [c]
 	return lista
 

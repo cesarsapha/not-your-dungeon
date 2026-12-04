@@ -19,6 +19,8 @@ config/features=PackedStringArray("4.7")
 Sons="*res://scripts/comum/sons.gd"
 Progresso="*res://scripts/comum/progresso.gd"
 Pausa="*res://scripts/comum/pausa.gd"
+Salvamento="*res://scripts/comum/salvamento.gd"
+Configuracoes="*res://scripts/comum/configuracoes.gd"
 
 [display]
 

@@ -62,6 +62,7 @@ func _ready() -> void:
 
 ## Fase 1.5, antes do combate: os mercenários ocupam a câmara.
 func _apresentacao() -> void:
+	Sons.tocar_musica(Cenarios.musica("sala_final"), 1.0)
 	# Os subordinados ficam atrás do líder, perto do fundo da sala.
 	TRANSICAO.criar_pose(mundo, "res://arte/inimigos/mercenario_sprites", 100.0, _coordenada(Vector2(350, 380)), true)
 	TRANSICAO.criar_pose(mundo, "res://arte/inimigos/mercenario_arqueiro_sprites", 100.0, _coordenada(Vector2(675, 380)), true)
@@ -71,18 +72,11 @@ func _apresentacao() -> void:
 	await _entrada_da_equipe()
 
 	# Apresentação breve antes do impacto visual da batalha.
-	var aviso := Label.new()
-	aviso.position = Vector2(0, 40)
-	aviso.size = Vector2(1280, 50)
-	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	aviso.add_theme_font_size_override("font_size", 24)
-	aviso.add_theme_color_override("font_outline_color", Color.BLACK)
-	aviso.add_theme_constant_override("outline_size", 6)
-	aviso.z_index = 5
-	aviso.text = "FASE 1.5 — CÂMARA PRINCIPAL"
-	add_child(aviso)
-	await get_tree().create_timer(1.2).timeout
-	aviso.hide()
+	var camada_titulo := CanvasLayer.new()
+	camada_titulo.layer = 4
+	add_child(camada_titulo)
+	EstiloUI.faixa_passageira(camada_titulo, "FASE 1.5 — CÂMARA PRINCIPAL", "O Líder dos mercenários espera", 40.0, 0.9)
+	await get_tree().create_timer(1.5).timeout
 	await dialogo.falar([
 		["Líder", "Então são vocês que andam soltando os prisioneiros."],
 		["Líder", "Nenhum monstro sairá vivo daqui!"],

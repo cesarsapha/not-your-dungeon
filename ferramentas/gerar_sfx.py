@@ -1,4 +1,4 @@
-"""Gera os efeitos sonoros PROVISÓRIOS do jogo em audio/sfx/ (WAV 16-bit, 44.1 kHz, mono).
+"""Gera os efeitos sonoros do jogo em audio/sfx/ (WAV 16-bit, 44.1 kHz, mono).
 
 Todos os sons são sintetizados aqui mesmo (sem arquivos de terceiros), então não há
 problema de licença. A ideia é ter som no jogo já; quando a equipe gravar ou escolher
@@ -428,7 +428,269 @@ def descanso():
     return em(d, (0, brasas), (0.1, acorde))
 
 
+# ------------------------------------------------------------------ revisão final (Fase 1.1 e combate)
+
+def item_pegar():
+    """Item importante recolhido (picareta): arpejo curto subindo + brilho metálico."""
+    partes = [(i * 0.07, _nota(f, 0.16, 0.8)) for i, f in enumerate((587, 740, 880, 1175))]
+    partes.append((0.28, metal([2349, 3520], 0.5, 0.12) * 0.35))
+    return em(0.85, *partes)
+
+
+def minerar():
+    """Picareta no cristal: estalo de metal, toque cristalino e pedrinhas caindo."""
+    d = 0.6
+    batida = passa_baixa(ruido(0.05), 6000) * env(0.05, 0.0005, 0.01) * 1.2
+    clink = metal([1870, 2930, 4410], 0.35, 0.05) * 0.8
+    cristal = metal([3136, 4186, 5274], 0.5, 0.14) * 0.35
+    pedrinhas = sum(em(0.4, (0.08 + k * 0.05, passa_banda(ruido(0.03), 1500, 6000) * env(0.03, 0.001, 0.008)))
+                    for k in range(5)) * 0.5
+    return em(d, (0, batida), (0, clink), (0.02, cristal), (0.05, pedrinhas))
+
+
+def cristal_quebra():
+    """Easter egg: o cristal dourado se solta — estilhaço grande e brilho."""
+    d = 1.4
+    estilhaco = metal([1568, 2349, 3136, 3951, 4699, 5588], 0.9, 0.2)
+    ruptura = passa_banda(ruido(0.4), 2000, 8000) * env(0.4, 0.002, 0.1) * 0.8
+    brilho = sum(seno(f, 1.0) * env(1.0, 0.1, 0.4) for f in (1046, 1318, 1568, 2093)) / 4
+    return em(d, (0, ruptura), (0, estilhaco * 0.6), (0.3, brilho * 0.7))
+
+
+def flecha_zunido():
+    """Flecha cortando o ar em direção ao Spike (aproxima e passa)."""
+    d = 0.42
+    centro = np.concatenate([varrer(900, 2600, 0.3, 2.0), varrer(2600, 1400, 0.12)])[: int(d * TAXA)]
+    x = passa_banda(ruido(d), centro * 0.8, centro * 1.2)
+    e = np.linspace(0, 1, int(d * TAXA)) ** 2.5
+    e[-int(0.06 * TAXA):] *= np.linspace(1, 0, int(0.06 * TAXA))
+    return x * e
+
+
+def flecha_impacto():
+    """A flecha crava no cristal: baque seco + vibração da haste."""
+    d = 0.55
+    baque = passa_baixa(ruido(0.06), 1800) * env(0.06, 0.0005, 0.015) * 1.4
+    t = t_de(0.45)
+    vibra = seno(210 + 15 * np.sin(2 * np.pi * 34 * t), 0.45) * env(0.45, 0.002, 0.12) * 0.5
+    cristal = metal([2794, 4186], 0.4, 0.1) * 0.25
+    return em(d, (0, baque), (0.005, vibra), (0, cristal))
+
+
+def spike_alerta():
+    """Reação do Spike à flecha: sibilo de réptil e um grunhido de susto."""
+    d = 0.75
+    sibilo = passa_banda(ruido(0.4), 3000, 7500) * env(0.4, 0.02, 0.12)
+    t = t_de(0.32)
+    voz_f = varrer(140, 260, 0.32, 0.6) * (1 + 0.04 * np.sin(2 * np.pi * 28 * t))
+    grunhido = passa_baixa(serra(voz_f, 0.32), 1100) * env(0.32, 0.01, 0.1)
+    return em(d, (0, sibilo * 0.7), (0.18, grunhido * 0.9))
+
+
+def besta_disparo():
+    """Arqueiro: estalo do gatilho e corda da besta vibrando."""
+    d = 0.4
+    gatilho = metal([1200, 2600], 0.06, 0.01) * 0.7
+    corda = passa_baixa(serra(varrer(180, 120, 0.3), 0.3), 2200) * env(0.3, 0.001, 0.06)
+    return em(d, (0, gatilho), (0.01, corda), (0.03, _sopro(0.2, 1500, 3000) * 0.6))
+
+
+def golpe_pesado():
+    """Golpe Pesado do lacaio: impulso lento e lâmina caindo com força."""
+    d = 0.4
+    return em(d, (0, _sopro(0.4, 500, 1800, 0.9) * 1.1), (0.1, metal([1800, 2700], 0.2, 0.05) * 0.12))
+
+
+def colapso_carregar():
+    """Thyr concentra o Colapso Magmático: ronco subindo e brasas estalando."""
+    d = 1.3
+    ronco = passa_baixa(serra(varrer(45, 110, d, 1.4), d), varrer(200, 1400, d)) * env(d, 0.9, 0.4)
+    estalos = (rng.uniform(0, 1, int(d * TAXA)) > 0.996) * rng.uniform(-1, 1, int(d * TAXA))
+    calor = passa_baixa(ruido(d), varrer(300, 2600, d)) * env(d, 1.0, 0.3) * 0.6
+    return ronco * 0.9 + passa_baixa(estalos, 5000) * 5 * np.linspace(0.2, 1, int(d * TAXA)) + calor
+
+
+def colapso_explosao():
+    """Colapso Magmático: explosão de magma que atinge toda a tropa inimiga."""
+    d = 1.6
+    estouro = impacto_forte() * 1.3
+    rugido = passa_baixa(ruido(1.5), varrer(3000, 250, 1.5)) * env(1.5, 0.01, 0.5) * 1.2
+    grave = seno(varrer(60, 30, 1.5), 1.5) * env(1.5, 0.01, 0.6)
+    return em(d, (0, estouro), (0.02, rugido), (0, grave))
+
+
+def salvar_jogo():
+    """Jogo salvo: dois toques suaves de cristal."""
+    return em(0.7, (0, metal([1318, 2637], 0.4, 0.12) * 0.6), (0.12, metal([1760, 3520], 0.5, 0.15) * 0.6))
+
+
+def inicio_jogo():
+    """Tela inicial > Novo jogo/Continuar: gongo grave e um sopro que leva à masmorra."""
+    d = 2.0
+    gongo = metal([98, 196, 261, 392, 523], 1.8, 0.7)
+    sopro = passa_banda(ruido(1.6), 150, varrer(2200, 250, 1.6)) * env(1.6, 0.4, 0.5)
+    return em(d, (0, gongo), (0.1, sopro * 0.5))
+
+
 # ------------------------------------------------------------------
+
+# ------------------------------------------------------------------ sons que faltavam (interface e eventos)
+
+def menu_abrir():
+    """Menu/pausa abrindo: couro e papel deslizando + toque grave."""
+    d = 0.22
+    pano = passa_banda(ruido(d), varrer(600, 2600, d), varrer(1500, 6000, d)) * env(d, 0.06, 0.06)
+    toque = seno(330, 0.15) * env(0.15, 0.002, 0.05) * 0.4
+    return em(0.26, (0, pano * 0.8), (0.07, toque))
+
+
+def menu_fechar():
+    d = 0.2
+    pano = passa_banda(ruido(d), varrer(2600, 600, d), varrer(6000, 1500, d)) * env(d, 0.02, 0.06)
+    toque = seno(247, 0.12) * env(0.12, 0.002, 0.04) * 0.35
+    return em(0.24, (0, pano * 0.8), (0.06, toque))
+
+
+def excluir():
+    """Save excluído: papel rasgando e esfarelando."""
+    d = 0.5
+    rasgo = passa_banda(ruido(0.3), 900, 5000) * env(0.3, 0.01, 0.08) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 37 * t_de(0.3))))
+    farelo = passa_baixa(ruido(0.35), 1400) * env(0.35, 0.02, 0.1) * 0.5
+    baixo = seno(varrer(300, 120, 0.3), 0.3) * env(0.3, 0.005, 0.1) * 0.4
+    return em(d, (0, rasgo), (0.12, farelo), (0.05, baixo))
+
+
+def objetivo():
+    """Objetivo novo: dois toques de cristal subindo."""
+    a = metal([1318, 2637, 3951], 0.45, 0.14)
+    b = metal([1760, 3520, 5274], 0.7, 0.2)
+    return em(0.9, (0, a * 0.7), (0.12, b))
+
+
+def titulo_fase():
+    """Faixa com o nome da fase: gongo grave e um brilho de cristal."""
+    d = 2.2
+    gongo = metal([98, 196.7, 263, 395, 523], d, 0.7)
+    batida = passa_baixa(ruido(0.1), 600) * env(0.1, 0.001, 0.02)
+    brilho = metal([2093, 3136], 1.2, 0.3) * 0.25
+    return em(d, (0, gongo), (0, batida * 0.6), (0.25, brilho))
+
+
+def transicao_sala():
+    """Passando para outra sala: sopro de passagem e um baque abafado."""
+    d = 0.7
+    sopro = passa_banda(ruido(0.6), 150, varrer(1600, 300, 0.6)) * env(0.6, 0.15, 0.18)
+    baque = seno(varrer(90, 50, 0.3), 0.3) * env(0.3, 0.003, 0.08) * 0.6
+    return em(d, (0, sopro), (0.3, baque))
+
+
+def saida_bloqueada():
+    """Tentou sair por uma passagem fechada: baque surdo de pedra."""
+    pedra = passa_baixa(ruido(0.2), 350) * env(0.2, 0.002, 0.05) * 1.5
+    grave = seno(varrer(70, 45, 0.25), 0.25) * env(0.25, 0.002, 0.07)
+    return em(0.3, (0, pedra), (0, grave))
+
+
+def equipar():
+    """Equipamento trocado: tilintar metálico + couro ajustando."""
+    couro = passa_banda(ruido(0.15), 400, 2500) * env(0.15, 0.01, 0.04) * 0.6
+    tinido = metal([1240, 1975, 3100], 0.4, 0.08)
+    return em(0.5, (0, couro), (0.05, tinido * 0.8))
+
+
+def chave():
+    """Chave recolhida: argolas tilintando."""
+    partes = [(i * 0.05, metal([2800 + i * 300, 4200 + i * 250], 0.3, 0.05)) for i in range(3)]
+    return em(0.5, *partes)
+
+
+def cela_abrir():
+    """Jaula/cela abrindo: chave girando, trinco e grade rangendo."""
+    giro = em(0.2, *[(i * 0.05, metal([900, 1800], 0.06, 0.015)) for i in range(3)])
+    trinco = em(0.2, (0, metal([500, 1150], 0.2, 0.04)), (0, passa_baixa(ruido(0.08), 1200) * env(0.08, 0.001, 0.02)))
+    t = t_de(0.7)
+    rangido = passa_banda(serra(140 + 50 * np.sin(2 * np.pi * 1.7 * t) + rng.uniform(-15, 15, len(t)), 0.7), 250, 1600)
+    rangido *= env(0.7, 0.1, 0.4)
+    return em(1.2, (0, giro), (0.2, trinco), (0.4, rangido * 0.6))
+
+
+def selo_quebra():
+    """Selo mágico da cela rompendo: zumbido que sobe, estalo de vidro e onda descendo."""
+    d = 1.5
+    carga = seno(varrer(200, 900, 0.5, 2), 0.5) * env(0.5, 0.45, 0.1) * 0.5
+    vidro = metal([1568, 2489, 3729, 4978], 0.8, 0.18)
+    onda = passa_banda(ruido(0.9), 120, varrer(3000, 200, 0.9)) * env(0.9, 0.01, 0.3)
+    return em(d, (0, carga), (0.48, vidro), (0.48, onda * 0.8))
+
+
+def furia():
+    """Mercenário Líder enfurecido: rugido grave e áspero."""
+    d = 1.0
+    t = t_de(d)
+    f0 = 95 + 25 * np.sin(2 * np.pi * 0.8 * t) + 6 * rng.standard_normal(len(t)).cumsum() / 400
+    voz = serra(f0, d) * (0.7 + 0.3 * passa_baixa(ruido(d), 30) * 4)
+    voz = passa_banda(voz, 200, 1400) * 1.3 + passa_baixa(voz, 500)
+    return voz * env(d, 0.08, 0.35)
+
+
+def _kobold(var):
+    """Tagarelice de kobold: três sílabas agudas e rápidas."""
+    partes = []
+    for k in range(3):
+        f0 = [620, 760, 540][(k + var) % 3] * (1 + 0.08 * var)
+        dur = 0.07 + 0.02 * ((k + var) % 2)
+        sil = quadrada(varrer(f0, f0 * (1.25 if k % 2 else 0.85), dur), dur, 0.3)
+        sil = passa_banda(sil, 500, 3200) * env(dur, 0.005, 0.03)
+        partes.append((k * 0.085, sil))
+    return em(0.3, *partes)
+
+
+def kobold_1(): return _kobold(0)
+def kobold_2(): return _kobold(1)
+def kobold_3(): return _kobold(2)
+
+
+def voz():
+    """"Voz" dos diálogos: sílaba curtinha (o jogo muda o tom para cada personagem)."""
+    d = 0.055
+    base = triangulo(varrer(300, 270, d), d) * 0.7 + quadrada(varrer(300, 270, d), d, 0.35) * 0.3
+    return passa_banda(base, 180, 2400) * env(d, 0.004, 0.018)
+
+
+def _loop_suave(x, cruzar):
+    """Emenda o fim no começo com crossfade (loop sem clique)."""
+    n = int(cruzar * TAXA)
+    rampa = np.linspace(0, 1, n)
+    x = x.copy()
+    x[:n] = x[:n] * rampa + x[-n:] * (1 - rampa)
+    return x[:-n]
+
+
+def ambiente_caverna():
+    """Fundo das cavernas (em loop): vento grave, gotas e ecos distantes."""
+    d = 13.0
+    t = t_de(d)
+    vento = passa_baixa(ruido(d), 260 + 140 * np.sin(2 * np.pi * t / 6.5)) * (0.7 + 0.3 * np.sin(2 * np.pi * t / 4.33))
+    partes = [(0, vento * 1.6)]
+    for k, ini in enumerate([0.8, 2.9, 4.1, 6.6, 8.3, 9.9, 11.4]):
+        f = [1350, 1720, 1180, 1980, 1500, 1260, 1840][k]
+        gota = seno(varrer(f * 1.4, f, 0.08), 0.08) * env(0.08, 0.001, 0.015)
+        partes.append((ini, gota * 0.35))
+        partes.append((ini + 0.21, gota * 0.12))      # eco
+    x = em(d, *partes)
+    return _loop_suave(x, 1.0)
+
+
+def ambiente_tochas():
+    """Fundo de salas com tochas e braseiros (em loop): crepitar e chiado de fogo."""
+    d = 10.0
+    t = t_de(d)
+    chiado = passa_banda(ruido(d), 300, 1800) * (0.5 + 0.2 * np.sin(2 * np.pi * t / 3.3))
+    estalos = (rng.uniform(0, 1, len(t)) > 0.9993) * rng.uniform(0.3, 1, len(t))
+    estalos = passa_banda(estalos, 800, 6000) * 9
+    vento = passa_baixa(ruido(d), 220) * 1.2
+    return _loop_suave(chiado * 0.35 + estalos + vento, 1.0)
+
 
 SONS = [
     menu_mover, menu_confirmar, menu_voltar, menu_erro, dialogo_avancar,
@@ -439,10 +701,18 @@ SONS = [
     pocao, veneno, combo_pronto, combo, inicio_combate, vitoria, derrota,
     moeda, bau_abrir, compra, pergaminho, magia_fogo, magia_cristal, magia_cura,
     magia_arcana, onda_infernal, alavanca, descanso,
+    item_pegar, minerar, cristal_quebra, flecha_zunido, flecha_impacto, spike_alerta,
+    besta_disparo, golpe_pesado, colapso_carregar, colapso_explosao, salvar_jogo, inicio_jogo,
+    menu_abrir, menu_fechar, excluir, objetivo, titulo_fase, transicao_sala, saida_bloqueada, equipar,
+    chave, cela_abrir, selo_quebra, furia, kobold_1, kobold_2, kobold_3, voz, ambiente_caverna, ambiente_tochas,
 ]
 
 VOLUMES = {"passo_1": 0.6, "passo_2": 0.6, "passo_3": 0.6, "passo_4": 0.6,
-           "menu_mover": 0.5, "moeda": 0.55, "compra": 0.6, "dialogo_avancar": 0.5, "vitoria": 0.7, "derrota": 0.7}
+           "menu_mover": 0.5, "moeda": 0.55, "compra": 0.6, "dialogo_avancar": 0.5, "vitoria": 0.7, "derrota": 0.7,
+           "salvar_jogo": 0.45, "minerar": 0.7, "flecha_zunido": 0.75,
+           "menu_abrir": 0.5, "menu_fechar": 0.45, "objetivo": 0.5, "voz": 0.4, "kobold_1": 0.55, "kobold_2": 0.55,
+           "kobold_3": 0.55, "transicao_sala": 0.6, "saida_bloqueada": 0.6, "ambiente_caverna": 0.5,
+           "ambiente_tochas": 0.45, "chave": 0.6, "equipar": 0.65}
 
 
 if __name__ == "__main__":

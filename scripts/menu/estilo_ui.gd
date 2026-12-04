@@ -249,3 +249,57 @@ static func fundo_escuro(pai: Node, opacidade := 0.6) -> void:
 	f.size = Vector2(1280, 720)
 	f.mouse_filter = Control.MOUSE_FILTER_STOP
 	pai.add_child(f)
+
+
+## Faixa de título que atravessa a tela (entrada de fase, chefes, conclusão): fundo escuro
+## que some nas pontas, filetes de ouro em cima e embaixo, título dourado entre losangos e
+## subtítulo opcional. Devolve o nó raiz (para animar a entrada e a saída).
+static func faixa_titulo(pai: Node, titulo: String, subtitulo := "", y := 250.0, fonte := 40) -> Control:
+	var raiz := Control.new()
+	raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.position = Vector2(0, y)
+	pai.add_child(raiz)
+	var altura := fonte + 44.0 + (34.0 if subtitulo != "" else 0.0)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(PEDRA, 0.0))
+	grad.add_point(0.25, Color(PEDRA, 0.88))
+	grad.add_point(0.75, Color(PEDRA, 0.88))
+	grad.set_color(grad.get_point_count() - 1, Color(PEDRA, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = 256
+	tex.height = 4
+	var fundo := TextureRect.new()
+	fundo.texture = tex
+	fundo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fundo.stretch_mode = TextureRect.STRETCH_SCALE
+	fundo.size = Vector2(1280, altura)
+	fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	raiz.add_child(fundo)
+	divisoria(raiz, Vector2(240, 2), 800)
+	divisoria(raiz, Vector2(240, altura - 4), 800)
+	var l := rotulo(raiz, titulo, Vector2(0, 14), Vector2(1280, fonte + 14), fonte, OURO, 7, HORIZONTAL_ALIGNMENT_CENTER)
+	var largura := l.get_theme_font("font").get_string_size(titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, fonte).x
+	for lado in [-1.0, 1.0]:
+		raiz.add_child(losango(Vector2(640 + lado * (largura / 2.0 + 30.0), 14 + (fonte + 14) / 2.0), 12, CRISTAL))
+		raiz.add_child(losango(Vector2(640 + lado * (largura / 2.0 + 52.0), 14 + (fonte + 14) / 2.0), 7, Color(CRISTAL, 0.6)))
+	if subtitulo != "":
+		rotulo(raiz, subtitulo, Vector2(0, fonte + 30), Vector2(1280, 30), 20, PERGAMINHO, 5, HORIZONTAL_ALIGNMENT_CENTER)
+	return raiz
+
+
+## Faixa de título que entra, fica alguns segundos e some sozinha.
+static func faixa_passageira(pai: Node, titulo: String, subtitulo := "", y := 250.0, duracao := 2.0) -> Control:
+	var faixa := faixa_titulo(pai, titulo, subtitulo, y)
+	faixa.modulate.a = 0.0
+	faixa.scale = Vector2(1.0, 0.6)
+	faixa.pivot_offset = Vector2(640, 50)
+	var t := faixa.create_tween()
+	t.set_parallel(true)
+	t.tween_property(faixa, "modulate:a", 1.0, 0.45)
+	t.tween_property(faixa, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.set_parallel(false)
+	t.tween_interval(duracao)
+	t.tween_property(faixa, "modulate:a", 0.0, 0.6)
+	t.tween_callback(faixa.queue_free)
+	return faixa

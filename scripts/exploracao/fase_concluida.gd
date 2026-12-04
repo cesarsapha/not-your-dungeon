@@ -47,8 +47,8 @@ func _ready() -> void:
 	_montar_personagens()
 	_montar_textos()
 	_montar_cortina()
-	if id_tela == "masmorra_1":
-		Sons.tocar_musica("sala_do_trono", 1.0)
+	Sons.tocar_musica("conclusao", 1.0)
+	Sons.tocar_ambiente("", 1.0)
 	var t := create_tween()
 	t.tween_property(cortina, "color:a", 0.0, 0.8)
 	await t.finished
@@ -109,14 +109,34 @@ func _montar_personagens() -> void:
 func _montar_textos() -> void:
 	var camada := CanvasLayer.new()
 	add_child(camada)
-	_texto(camada, tela.titulo, 330, 54, Color(1.0, 0.84, 0.45), 12)
-	_texto(camada, tela.subtitulo, 400, 24, Color(0.82, 0.78, 0.72), 6)
-	_texto(camada, tela.resumo, 455, 21, Color(0.88, 0.88, 0.85), 6)
-	_texto(camada, tela.proxima, 590, 19, Color(0.6, 0.8, 0.95), 6)
-	var dica := _texto(camada, tela.dica, 650, 19, Color(0.72, 0.7, 0.66), 6)
+	# Título numa faixa com filetes de ouro, como as entradas de fase
+	var faixa := EstiloUI.faixa_titulo(camada, tela.titulo, tela.subtitulo, 316.0, 46)
+	faixa.modulate.a = 0.0
+	faixa.create_tween().tween_property(faixa, "modulate:a", 1.0, 0.8).set_delay(0.3)
+	# Resumo da fase num quadro, com a próxima etapa em destaque
+	var linhas: PackedStringArray = str(tela.resumo).split("\n")
+	var altura := linhas.size() * 27.0 + 62.0
+	var quadro := EstiloUI.quadro(camada, Vector2(330, 454), Vector2(620, altura))
+	var y := 12.0
+	for linha in linhas:
+		quadro.add_child(EstiloUI.losango(Vector2(26, y + 13), 6, Color(EstiloUI.OURO, 0.7)))
+		EstiloUI.rotulo(quadro, linha, Vector2(42, y), Vector2(560, 26), 18, EstiloUI.TEXTO, 4)
+		y += 27.0
+	EstiloUI.divisoria(quadro, Vector2(20, y + 4), 580)
+	EstiloUI.rotulo(quadro, tela.proxima, Vector2(0, y + 10), Vector2(620, 30), 17, EstiloUI.CRISTAL, 4,
+		HORIZONTAL_ALIGNMENT_CENTER)
+	quadro.modulate.a = 0.0
+	quadro.create_tween().tween_property(quadro, "modulate:a", 1.0, 0.6).set_delay(0.7)
+	# Tecla para seguir, piscando devagar
+	var dica := Control.new()
+	dica.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camada.add_child(dica)
+	var texto_dica := str(tela.dica).replace("Pressione Z para ", "")
+	var fim := EstiloUI.dica_tecla(dica, 0, 0, "Z", texto_dica)
+	dica.position = Vector2(640 - (fim - 14) / 2.0, 470 + altura + 4)
 	var t := create_tween().set_loops()
-	t.tween_property(dica, "modulate:a", 0.35, 0.8)
-	t.tween_property(dica, "modulate:a", 1.0, 0.8)
+	t.tween_property(dica, "modulate:a", 0.4, 0.9)
+	t.tween_property(dica, "modulate:a", 1.0, 0.9)
 
 
 func _texto(pai: Node, texto: String, y: float, tamanho: int, cor: Color, contorno: int) -> Label:
@@ -165,5 +185,7 @@ func continuar() -> void:
 		if teste:
 			get_tree().set_meta("teste_fluxo", true)
 		Progresso.reiniciar()
+		# Demonstração concluída: o próximo jogo começa do zero
+		Salvamento.apagar(Salvamento.AUTOMATICO)
 		Sons.parar_musica(0.5)
 	get_tree().change_scene_to_file(tela.cena)

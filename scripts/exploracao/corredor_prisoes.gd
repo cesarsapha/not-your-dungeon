@@ -12,9 +12,10 @@ const PROXIMA_CENA := "res://cenas/cela_thyr.tscn"
 const AREA_DEFINITIVA := [
 	Vector2(240, 351), Vector2(285, 346), Vector2(320, 367), Vector2(380, 354),
 	Vector2(445, 353), Vector2(510, 353), Vector2(575, 342), Vector2(660, 340),
-	Vector2(740, 342), Vector2(815, 352), Vector2(884, 346), Vector2(920, 315),
-	Vector2(949, 265), Vector2(980, 225), Vector2(1040, 244), Vector2(1044, 290),
-	Vector2(1024, 335), Vector2(1028, 375), Vector2(1040, 421), Vector2(1012, 480),
+	Vector2(740, 342), Vector2(815, 352), Vector2(884, 346), Vector2(960, 340),
+	# Arco da parede direita: é a passagem para a cela de Thyr
+	Vector2(1030, 336), Vector2(1068, 344), Vector2(1068, 414), Vector2(1036, 428),
+	Vector2(1012, 480),
 	Vector2(984, 519), Vector2(918, 539), Vector2(851, 551), Vector2(790, 546),
 	Vector2(724, 561), Vector2(650, 562), Vector2(560, 566), Vector2(490, 570),
 	Vector2(420, 560), Vector2(350, 549), Vector2(302, 510), Vector2(260, 470),
@@ -31,7 +32,7 @@ func entrada_tela() -> Vector2:
 
 
 func saida_tela() -> Rect2:
-	return Rect2(981, 232, 55, 52)
+	return Rect2(1040, 344, 30, 70)
 
 
 func _ready() -> void:

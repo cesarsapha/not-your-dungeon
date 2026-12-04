@@ -18,6 +18,8 @@ class Condutor extends Node:
 		Progresso.recrutar("Gordot")
 		Progresso.ganhar_dinheiro(50)
 		Progresso.marcar("tesouros_visto")
+		# Não grava o salvamento automático do jogador ao abrir a sala
+		Salvamento.ativo = false
 		get_tree().change_scene_to_file("res://cenas/sala_tesouros.tscn")
 		await get_tree().create_timer(1.0).timeout
 

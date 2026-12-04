@@ -308,5 +308,32 @@ def gerar():
     p.save(SAIDA / "itens_masmorra1_previa.png")
 
 
+
+
+def icones_de_objetos():
+    """Ícones dos itens que já têm arte da equipe em arte/objetos/ (picareta, cristal dourado).
+
+    Uso: python ferramentas/gerar_itens_masmorra1.py icones
+    """
+    ICONES.mkdir(parents=True, exist_ok=True)
+    for nome, origem in [("picareta", "picareta_ferro"), ("cristal_dourado", "cristal_dourado")]:
+        img = Image.open(RAIZ / "arte" / "objetos" / f"{origem}.png").convert("RGBA")
+        caixa = img.getbbox()
+        if caixa:
+            img = img.crop(caixa)
+        # Redução suave (a arte é maior que o ícone), depois o mesmo enquadramento 64x64
+        lado = 60
+        esc = min(lado / img.width, lado / img.height)
+        img = img.resize((max(1, round(img.width * esc)), max(1, round(img.height * esc))), Image.LANCZOS)
+        fundo = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+        fundo.alpha_composite(img, ((64 - img.width) // 2, (64 - img.height) // 2))
+        fundo.save(ICONES / f"{nome}.png")
+        print(f"ícone: {nome}")
+
+
 if __name__ == "__main__":
-    gerar()
+    import sys
+    if "icones" in sys.argv[1:]:
+        icones_de_objetos()
+    else:
+        gerar()

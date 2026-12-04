@@ -3,7 +3,11 @@ extends CanvasLayer
 ## Menu de pausa (tecla Esc, aberto pelo autoload Pausa em scripts/comum/pausa.gd).
 ## Pausa o jogo (SceneTree.paused) e oferece:
 ##   Continuar            fecha o menu (Esc ou X também fecham)
-##   Equipe e itens       abre o menu da equipe (só nas salas de exploração)
+##   Equipe e itens       abre o menu da equipe (nas salas de exploração)
+##   Salvar jogo          abre os espaços de save (scripts/menu/tela_saves.gd): escolher onde
+##                        salvar, sobrescrever ou excluir; o jogo também salva sozinho ao
+##                        entrar em cada sala (espaço Automático)
+##   Carregar jogo        abre os espaços para carregar (ou excluir) um save
 ##   Voltar à tela inicial  pede confirmação; o progresso da partida é perdido (jogo novo)
 ##   Sair do jogo         pede confirmação e fecha o jogo
 ## Ao lado, um quadro com os controles. Funciona com teclado (setas/WASD, Z, X/Esc) e mouse.
@@ -18,10 +22,11 @@ const CONTROLES := [
 	["X", "Voltar e cancelar"],
 	["C / Tab", "Equipe e itens"],
 	["Esc", "Pausa"],
+	["F11", "Tela cheia"],
 ]
 
-const POS_PAINEL := Vector2(250, 196)
-const TAMANHO_PAINEL := Vector2(780, 420)
+const POS_PAINEL := Vector2(250, 178)
+const TAMANHO_PAINEL := Vector2(780, 524)
 
 ## Opções visíveis: [id, texto].
 var opcoes: Array = []
@@ -31,13 +36,19 @@ var confirmando := ""
 var painel: Panel
 var conteudo: Control
 var fechando := false
+## Aviso curto no pé do painel ("Jogo salvo!").
+var aviso := ""
+## Tela de espaços de save aberta por cima (o menu espera ela fechar).
+var tela_saves: TelaSaves
+## Tela de opções aberta por cima (tela cheia e volumes).
+var tela_opcoes: TelaOpcoes
 
 
 func _ready() -> void:
 	layer = 60
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().paused = true
-	Sons.tocar("menu_confirmar", 0.0, 0.0)
+	Sons.tocar("menu_abrir", 0.0, 0.0)
 	EstiloUI.fundo_escuro(self, 0.68)
 	_logo()
 	painel = EstiloUI.painel(self, POS_PAINEL, TAMANHO_PAINEL)
@@ -77,9 +88,13 @@ func _montar_opcoes() -> void:
 		opcoes = [["nao", "Não, continuar jogando"], ["sim", "Sim, voltar à tela inicial" if confirmando == "tela_inicial" else "Sim, sair do jogo"]]
 		return
 	opcoes = [["continuar", "Continuar"]]
-	var sala := _sala()
-	if sala and not sala.ocupado():
+	if Pausa.pode_abrir_equipe_na_pausa():
 		opcoes.append(["equipe", "Equipe e itens"])
+	if Salvamento.pode_salvar():
+		opcoes.append(["salvar", "Salvar jogo"])
+	if Salvamento.ativo and Salvamento.existe():
+		opcoes.append(["carregar", "Carregar jogo"])
+	opcoes.append(["opcoes", "Opções"])
 	opcoes.append(["tela_inicial", "Voltar à tela inicial"])
 	opcoes.append(["sair", "Sair do jogo"])
 
@@ -87,20 +102,23 @@ func _montar_opcoes() -> void:
 # ---------------------------------------------------------------- Desenho
 
 func _desenhar() -> void:
+	# Tira da tela agora e apaga depois: o botão sob o mouse pode estar no meio
+	# do próprio sinal (mouse_entered), e apagá-lo na hora fechava o jogo.
 	for filho in conteudo.get_children():
-		filho.free()
+		conteudo.remove_child(filho)
+		filho.queue_free()
 	var titulo := "PAUSA" if confirmando == "" else ("VOLTAR À TELA INICIAL?" if confirmando == "tela_inicial" else "SAIR DO JOGO?")
 	EstiloUI.rotulo(conteudo, titulo, Vector2(30, 20), Vector2(400, 40), 28, EstiloUI.OURO, 6)
 	EstiloUI.divisoria(conteudo, Vector2(24, 68), TAMANHO_PAINEL.x - 48)
 
 	var y := 92.0
 	if confirmando != "":
-		EstiloUI.paragrafo(conteudo, "O progresso desta partida (moedas, itens, magias e companheiros) será perdido.",
+		EstiloUI.paragrafo(conteudo, "O que foi feito depois do último salvamento será perdido. O jogo salva sozinho ao entrar em cada sala.",
 			Vector2(30, y), 360, 16, EstiloUI.PERGAMINHO)
 		y += 70
 	for i in opcoes.size():
 		var escolhida := i == indice
-		var botao := EstiloUI.quadro(conteudo, Vector2(30, y), Vector2(360, 52), escolhida)
+		var botao := EstiloUI.quadro(conteudo, Vector2(30, y), Vector2(360, 48), escolhida)
 		botao.mouse_filter = Control.MOUSE_FILTER_STOP
 		botao.mouse_entered.connect(_passar_mouse.bind(i))
 		botao.gui_input.connect(_clique.bind(i))
@@ -110,25 +128,28 @@ func _desenhar() -> void:
 			cor = Color(1.0, 0.62, 0.5)
 		EstiloUI.rotulo(botao, opcoes[i][1], Vector2.ZERO, botao.size, 20, cor, 4, HORIZONTAL_ALIGNMENT_CENTER)
 		if escolhida:
-			botao.add_child(EstiloUI.losango(Vector2(22, 26), 9, EstiloUI.CRISTAL))
-			botao.add_child(EstiloUI.losango(Vector2(338, 26), 9, EstiloUI.CRISTAL))
-		y += 62
+			botao.add_child(EstiloUI.losango(Vector2(22, 24), 9, EstiloUI.CRISTAL))
+			botao.add_child(EstiloUI.losango(Vector2(338, 24), 9, EstiloUI.CRISTAL))
+		y += 58
 
 	_quadro_controles()
 	_resumo_partida()
 
 
 func _quadro_controles() -> void:
-	var caixa := EstiloUI.quadro(conteudo, Vector2(420, 92), Vector2(330, 250))
+	var caixa := EstiloUI.quadro(conteudo, Vector2(420, 92), Vector2(330, 284))
 	EstiloUI.rotulo(caixa, "CONTROLES", Vector2(16, 8), Vector2(200, 24), 15, EstiloUI.BRONZE, 3)
 	var y := 42.0
 	for c: Array in CONTROLES:
 		EstiloUI.rotulo(caixa, c[0], Vector2(16, y), Vector2(130, 30), 15, EstiloUI.OURO, 3)
 		EstiloUI.rotulo(caixa, c[1], Vector2(146, y), Vector2(176, 30), 15, EstiloUI.TEXTO, 3)
-		y += 40
+		y += 38
 
 
 func _resumo_partida() -> void:
+	if aviso != "":
+		EstiloUI.rotulo(conteudo, aviso, Vector2(420, 392), Vector2(330, 26), 16,
+			EstiloUI.BONUS, 3, HORIZONTAL_ALIGNMENT_CENTER)
 	var texto := "Equipe: %s     •     Moedas: %d" % [", ".join(Progresso.equipe), Progresso.dinheiro]
 	EstiloUI.rotulo(conteudo, texto, Vector2(0, TAMANHO_PAINEL.y - 58), Vector2(TAMANHO_PAINEL.x, 26), 15,
 		EstiloUI.APAGADO, 3, HORIZONTAL_ALIGNMENT_CENTER)
@@ -139,7 +160,7 @@ func _resumo_partida() -> void:
 # ---------------------------------------------------------------- Controle
 
 func _unhandled_input(evento: InputEvent) -> void:
-	if fechando or not evento is InputEventKey or not evento.pressed or evento.echo:
+	if fechando or _sobreposta() or not evento is InputEventKey or not evento.pressed or evento.echo:
 		return
 	get_viewport().set_input_as_handled()
 	if evento.is_action_pressed("voltar") or evento.is_action_pressed("pausa"):
@@ -165,11 +186,17 @@ func _mover(passo: int) -> void:
 	_desenhar()
 
 
+func _sobreposta() -> bool:
+	return is_instance_valid(tela_saves) or is_instance_valid(tela_opcoes)
+
+
 func _passar_mouse(i: int) -> void:
+	if _sobreposta():
+		return
 	if i != indice and not fechando:
 		indice = i
 		Sons.tocar("menu_mover", 0.0, 0.0)
-		_desenhar()
+		_desenhar.call_deferred()
 
 
 func _clique(evento: InputEvent, i: int) -> void:
@@ -178,7 +205,7 @@ func _clique(evento: InputEvent, i: int) -> void:
 
 
 func _escolher(i: int) -> void:
-	if fechando:
+	if fechando or _sobreposta():
 		return
 	indice = i
 	match opcoes[i][0]:
@@ -186,9 +213,15 @@ func _escolher(i: int) -> void:
 			fechar()
 		"equipe":
 			fechar()
-			var sala := _sala()
-			if sala and not sala.ocupado():
-				sala.abrir_menu_equipe()
+			Pausa.abrir_equipe()
+		"salvar", "carregar":
+			_abrir_saves(opcoes[i][0])
+		"opcoes":
+			Sons.tocar("menu_confirmar", 0.0, 0.0)
+			tela_opcoes = TelaOpcoes.new()
+			get_tree().root.add_child(tela_opcoes)
+			await tela_opcoes.fechou
+			_desenhar.call_deferred()
 		"tela_inicial", "sair":
 			Sons.tocar("menu_confirmar", 0.0, 0.0)
 			confirmando = opcoes[i][0]
@@ -205,6 +238,23 @@ func _escolher(i: int) -> void:
 				_voltar_tela_inicial()
 
 
+func _abrir_saves(modo_tela: String) -> void:
+	Sons.tocar("menu_confirmar", 0.0, 0.0)
+	tela_saves = TelaSaves.criar(modo_tela)
+	get_tree().root.add_child(tela_saves)
+	var carregou: bool = await tela_saves.fechou
+	if carregou:
+		# O save já trocou de cena e despausou o jogo
+		fechando = true
+		queue_free()
+		return
+	var salvo: bool = tela_saves.mudou and modo_tela == "salvar"
+	aviso = "Jogo salvo!" if salvo and Salvamento.existe() else ""
+	_montar_opcoes()
+	indice = clampi(indice, 0, opcoes.size() - 1)
+	_desenhar()
+
+
 func _cancelar_confirmacao() -> void:
 	Sons.tocar("menu_voltar", 0.0, 0.0)
 	var anterior := confirmando
@@ -218,7 +268,7 @@ func fechar() -> void:
 	if fechando:
 		return
 	fechando = true
-	Sons.tocar("menu_voltar", 0.0, 0.0)
+	Sons.tocar("menu_fechar", 0.0, 0.0)
 	get_tree().paused = false
 	queue_free()
 

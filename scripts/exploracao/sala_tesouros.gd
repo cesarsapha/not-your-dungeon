@@ -28,6 +28,15 @@ func _ready() -> void:
 	montar("sala_tesouros", PackedVector2Array(AREA), ENTRADA, true)
 	# Bases das duas colunas centrais; o resto da sala permanece livre.
 	jogador.obstaculos = [Rect2(440, 450, 64, 66), Rect2(790, 450, 64, 66)]
+	# Objetos do cenário apoiados no chão: barris à esquerda, suporte de armas ao lado da
+	# coluna direita, sacos e caixote à direita.
+	jogador.obstaculos.append_array([
+		Rect2(296, 408, 66, 72), Rect2(762, 462, 124, 40), Rect2(944, 398, 46, 48),
+		Rect2(858, 556, 74, 46),
+	])
+	# As colunas ficam na frente de quem passa por trás delas (pés acima da base)
+	adicionar_oclusor(Rect2(436, 300, 74, 222), 470)
+	adicionar_oclusor(Rect2(786, 300, 74, 222), 470)
 	for s: Seguidor in seguidores.values():
 		s.reposicionar(jogador.position + Vector2(-36, 18))
 

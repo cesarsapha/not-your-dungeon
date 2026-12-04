@@ -103,10 +103,17 @@ Atributos mágicos dos outros: Spike MP 15 / poder 8 / res. 5; Gordot MP 12 / po
 | `biblioteca` (Fase 1.3) | 3 magos (HP 100, ATQ 10, DEF 3, VEL 9, MP 40, poder 21) | 40 moedas |
 | `final` (Fase 1.5) | Líder (HP 300, res. 8), lacaio (HP 80), arqueiro (HP 65) | 60 moedas |
 
-Balanceamento medido com o bot (10 jogos, usando especiais, magias e combos):
-biblioteca vencida em 3–4 rodadas (Spike com 55–85% de vida); final em 4–5 rodadas
-(Gordot ~55%, Thyr 45–70%). Usando só ataque básico, os dois combates são perdidos — a
-intenção é obrigar o uso de especiais e magias.
+Balanceamento da versão final, medido com o bot (especiais, magias e combos): biblioteca
+em 4 rodadas (Spike ~40–45%, Gordot ~70%); final aberto direto, sem equipamentos, em 8–9
+rodadas, com um monstro costumando cair; final no fluxo completo, com equipamentos, em 7
+rodadas (Spike 68%, Gordot 32%, Thyr 41%). Antes o final acabava em 4 rodadas com a equipe
+quase intacta. Ajustes: Colapso Magmático ~70 no Líder e ~45 nos demais (era ~100/65),
+Investida Dupla 0,65 (era 0,8), Líder 380 HP / ATQ 33 com **fúria** abaixo de 50% (ATQ +25%),
+lacaio 95 HP / ATQ 22 e arqueiro 75 HP / ATQ 24 no final.
+
+Economia: ~125 moedas até a loja dos kobolds (resgate 15, corredor estreito 45, tesouros 65)
+e mais ~65 depois (biblioteca 45, corredores 20), gastas no **kobold da cela de Thyr**, a
+última loja antes do chefe (mesmo estoque). Cristal Oculto e Cristal Dourado não são vendidos.
 
 ## Como testar
 
@@ -122,7 +129,12 @@ $godot = "$env:USERPROFILE\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-
 | Combate da biblioteca | `& $godot --headless --path . res://cenas/combate.tscn -- --autoteste --encontro=biblioteca` | linha `RESULTADO` |
 | Combate final | `... -- --autoteste --encontro=final` (acrescente `--so-ataque` para o pior caso) | linha `RESULTADO` |
 | Menu de pausa | `& $godot --headless --path . res://testes/teste_pausa.tscn` | `PAUSA OK` |
-| Capturas de tela das salas novas | `& $godot --path . res://testes/capturas.tscn -- --saida=C:/pasta` (com janela) | 21 PNGs (salas, menus, loja e pausa) |
+| Saves com espaços (automático, salvar/sobrescrever/excluir pela tela, carregar) | `& $godot --headless --path . res://testes/teste_save.tscn` | `SAVE OK` (usa arquivos próprios, não mexe nos saves do jogador) |
+| Mouse nos menus (pausa, saves, equipe, loja, tela inicial) | `& $godot --path . res://testes/teste_mouse.tscn -- --sem-save` (com janela) | `MOUSE OK` sem `SCRIPT ERROR` |
+| Mineração e Easter Egg | `& $godot --headless --path . res://testes/teste_mineracao.tscn -- --sem-save` | `MINERACAO OK` |
+| Opções (volumes, mudo, tela cheia, entradas nos menus) e arquivos de áudio novos | `& $godot --headless --path . res://testes/teste_opcoes.tscn -- --autoteste` | `OPCOES OK` (não grava as opções do jogador) |
+| Sala do trono (Fase 1.1) | `& $godot --headless --path . res://cenas/sala_do_trono.tscn -- --autoteste` | `SALA DO TRONO: saiu pela escada` |
+| Capturas de tela | `& $godot --path . res://testes/capturas.tscn -- --sem-save --saida=C:/pasta` (com janela) | 33 PNGs (salas, menus, loja, pausa, opções, Fase 1.1 e telas de save). `--so=02,26` escolhe capturas; `--colisao` desenha chão, obstáculos e saídas |
 
 Para jogar a partir de uma sala específica, abra a cena dela na Godot e pressione **F6**
 (sem progresso salvo, a sala começa só com o Spike; o combate aberto direto usa a
@@ -135,16 +147,15 @@ rode uma vez `& $godot --headless --path . --import` para atualizar o cache de c
 
 - Stagger, moral e acertos críticos com tempo (GDD).
 - Progressão de nível/experiência.
-- HP não persiste entre combates (cada luta começa com HP cheio; só MP e itens persistem).
-- Salvar/carregar jogo em disco (o progresso vale só durante a sessão).
-- Arte definitiva dos cenários e dos magos (ver `docs/ASSETS_PENDENTES.md`).
-- Música própria para biblioteca, prisões e confronto final.
+- Arte definitiva dos magos e animações extras (ver `docs/ASSETS_PENDENTES.md`).
+- Músicas e efeitos definitivos (os atuais são sintetizados pelos scripts de `ferramentas/`).
 
 ## Limitações conhecidas e possíveis bugs
 
 - **Os polígonos caminháveis seguem os cenários provisórios.** Ao trocar a arte, ajuste
   `AREA`, interações e saídas de cada sala.
-- NPCs, baús e decorações não têm colisão: o jogador passa por cima deles.
+- Baús, vendedor, animal de carga, colunas e os objetos maiores da sala de tesouros têm
+  colisão na base; decorações pequenas não.
 - Os seguidores (Gordot, Thyr) andam pelo rastro do jogador e também atravessam objetos.
 - Os testes foram automáticos (headless e capturas de tela). **Ninguém jogou a demo de
   ponta a ponta com teclado**; menu e loja foram exercitados por código. Vale uma rodada
@@ -153,4 +164,9 @@ rode uma vez `& $godot --headless --path . --import` para atualizar o cache de c
   "resources still in use" — são corrotinas pendentes, sem efeito no jogo.
 - O retrato dos magos nos diálogos é o do lacaio (até existir a folha `mercenario_mago`).
 - Não é possível fugir dos combates da demo (todos são obrigatórios). Na derrota, Z reinicia
-  o combate com os itens que havia antes dele.
+  o combate com os itens que havia antes dele e com pelo menos metade do HP de cada monstro.
+- O save leva de volta à **entrada** da sala gravada (não ao ponto exato); o que foi feito
+  na sala continua feito.
+- A ligação entre a saída da sala de tesouros (oeste) e a entrada dos kobolds (leste) e
+  entre o corredor estreito (saída leste) e a sala de tesouros (entrada pela escada sul)
+  segue a arte disponível; a segunda não é perfeitamente contínua.

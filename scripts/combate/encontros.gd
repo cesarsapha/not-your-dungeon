@@ -44,16 +44,17 @@ static func dados(id: String) -> Dictionary:
 				"vitoria": "VITÓRIA! Os magos largaram os pergaminhos.",
 				"info_vitoria": "Pressione Z para recolher os pergaminhos.",
 				"retorno": "res://cenas/biblioteca.tscn", "marca": "biblioteca_vencida",
-				"recompensa": 40, "chefe": false, "equipe_padrao": ["Spike", "Gordot"],
+				"recompensa": 45, "chefe": false, "equipe_padrao": ["Spike", "Gordot"],
 			}
 	# "final" — GDD, Fase 1.5: chefe, um básico e um atirador contra Spike, Gordot e Thyr
 	var grupo: Array[DadosUnidade] = [
 		BancoDados.mercenario_lacaio(1), BancoDados.mercenario_lider(), BancoDados.mercenario_arqueiro()]
 	# Balanceamento para três aliados (Spike, Gordot e Thyr com magias e equipamentos):
-	# só a vida e a resistência mágica deste grupo aumentam; o dano continua o do banco de dados.
-	_reforcar(grupo[0], 80, 5)
-	_reforcar(grupo[1], 300, 8)
-	_reforcar(grupo[2], 65, 4)
+	# vida, resistência mágica e ataque deste grupo aumentam só neste encontro.
+	# Abaixo da metade da vida o Líder entra em fúria (combate.gd, _furia_do_lider).
+	_reforcar(grupo[0], 95, 6, 4)
+	_reforcar(grupo[1], 380, 9, 0)
+	_reforcar(grupo[2], 75, 5, 3)
 	return {
 		"inimigos": grupo, "posicoes": POS_FINAL, "cenario": "sala_final",
 		"inicio": "Os mercenários avançam, liderados pelo Mercenário Líder!",
@@ -65,9 +66,10 @@ static func dados(id: String) -> Dictionary:
 
 
 ## Ajusta vida e resistência mágica de um inimigo só neste encontro.
-static func _reforcar(d: DadosUnidade, hp: int, resistencia: int) -> void:
+static func _reforcar(d: DadosUnidade, hp: int, resistencia: int, ataque_extra := 0) -> void:
 	d.hp_max = hp
 	d.resistencia_magica = resistencia
+	d.ataque += ataque_extra
 
 
 ## Fundo da batalha: a sala de resgate e a sala final usam a arte definitiva já existente.

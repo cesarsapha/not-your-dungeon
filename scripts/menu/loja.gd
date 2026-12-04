@@ -25,8 +25,17 @@ var painel: Panel
 var conteudo: Control
 
 
+## Música da sala antes da loja abrir (volta ao fechar).
+var _musica_anterior := ""
+
+
 func _ready() -> void:
 	layer = 20
+	_musica_anterior = Sons.musica_atual()
+	Sons.tocar_musica("kobolds", 0.8)
+	tree_exiting.connect(func() -> void:
+		if _musica_anterior != "":
+			Sons.tocar_musica(_musica_anterior, 1.0))
 	EstiloUI.fundo_escuro(self, 0.6)
 	painel = EstiloUI.painel(self, POS_PAINEL, TAMANHO_PAINEL)
 	conteudo = Control.new()
@@ -55,8 +64,11 @@ func _desenhar(fala := "") -> void:
 	if fala != "":
 		fala_atual = fala
 	_atualizar_lista()
+	# Tira da tela agora e apaga depois: o botão sob o mouse pode estar no meio
+	# do próprio sinal (mouse_entered), e apagá-lo na hora fechava o jogo.
 	for filho in conteudo.get_children():
-		filho.free()
+		conteudo.remove_child(filho)
+		filho.queue_free()
 	_cabecalho()
 	_lista_itens()
 	if not lista.is_empty():

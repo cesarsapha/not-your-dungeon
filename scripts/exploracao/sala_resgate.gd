@@ -45,9 +45,7 @@ var _tempo_passos_gordot := 0.0
 
 # Interface de diálogo, seguindo o estilo da sala do trono.
 var caixa_dialogo: Panel
-var lbl_nome: Label
-var lbl_fala: Label
-var img_retrato: TextureRect
+var dialogo: CaixaDialogo
 var indice_fala := -1
 
 # Escala e deslocamento do cenário na tela.
@@ -60,6 +58,12 @@ var ponto_saida: Vector2
 
 
 func _ready() -> void:
+	# Antes da luta os mercenários vigiam a jaula: música tensa
+	Sons.tocar_musica(Cenarios.musica("sala_resgate") if get_tree().get_meta("resgate_vencido", false) else "tensao", 1.2)
+	Sons.tocar_ambiente(Cenarios.ambiente("sala_resgate"))
+	var hud := HudExploracao.new()
+	add_child(hud)
+	hud.fonte_objetivo = _objetivo
 	# -------------------------------------------------- Cenário
 	# Ordena os personagens pela posição vertical dos pés.
 	# Quem estiver mais abaixo na tela será desenhado na frente.
@@ -205,7 +209,7 @@ func _criar_gordot_preso() -> void:
 
 # Exibe os limites de movimentação e pontos de interação.
 func _draw() -> void:
-	if not MOSTRAR_COLISAO or jogador == null:
+	if not (MOSTRAR_COLISAO or get_tree().has_meta("revisao_salas")) or jogador == null:
 		return
 
 	var pontos := jogador.area_caminhavel.duplicate()
@@ -243,11 +247,8 @@ func _criar_chave() -> void:
 
 # Texto de interação, desenhado acima dos personagens.
 func _criar_aviso() -> void:
-	aviso = Label.new()
-	aviso.add_theme_font_size_override("font_size", 20)
-	aviso.add_theme_color_override("font_color", Color.WHITE)
-	aviso.add_theme_color_override("font_outline_color", Color.BLACK)
-	aviso.add_theme_constant_override("outline_size", 5)
+	aviso = AvisoTexto.new()
+	aviso.add_theme_font_size_override("font_size", 19)
 	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	aviso.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	aviso.z_index = 10
@@ -311,6 +312,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(chave) and jogador.position.distance_to(ponto_chave) <= DISTANCIA_CHAVE:
 		# Registra a chave como item de missão, sem inventário visual.
 		get_tree().set_meta("chave_coletada", true)
+		Sons.tocar("chave", 0.0, 0.0)
 		chave.coletar()      # anima a coleta e some sozinha
 		chave = null
 		await _mensagem("Chave das correntes obtida!")
@@ -320,6 +322,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		# Fim da Fase 1.1: segue para a tela de conclusão.
 		if ResourceLoader.exists(PROXIMA_CENA):
 			jogador.bloqueado = true
+			Sons.tocar("transicao_sala", 0.0, 0.04)
 			var erro := get_tree().change_scene_to_file(PROXIMA_CENA)
 			if erro != OK:
 				jogador.bloqueado = false
@@ -346,6 +349,7 @@ func _criar_gordot_livre() -> void:
 # Liberta e recruta Gordot, removendo o obstáculo das correntes.
 func _libertar_gordot() -> void:
 	get_tree().set_meta("gordot_recrutado", true)
+	Sons.tocar("cela_abrir", 0.0, 0.0)
 	# Gordot passa a fazer parte da equipe guardada no Progresso (combates das próximas fases)
 	Progresso.recrutar("Gordot")
 	if is_instance_valid(gordot_preso):
@@ -370,44 +374,11 @@ func _mensagem(texto: String) -> void:
 
 # -------------------------------------------------- Diálogo
 
-# Cria uma caixa de diálogo com o mesmo estilo visual da sala do trono.
+# Caixa de diálogo comum (scripts/comum/caixa_dialogo.gd); a sala controla as falas.
 func _criar_dialogo() -> void:
-	var camada := CanvasLayer.new()
-	add_child(camada)
-	caixa_dialogo = Panel.new()
-	caixa_dialogo.position = Vector2(120, 520)
-	caixa_dialogo.size = Vector2(1040, 180)
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = Color(0.07, 0.06, 0.09, 0.95)
-	estilo.border_color = Color(0.5, 0.45, 0.55)
-	estilo.set_border_width_all(3)
-	caixa_dialogo.add_theme_stylebox_override("panel", estilo)
-	camada.add_child(caixa_dialogo)
-
-	img_retrato = TextureRect.new()
-	img_retrato.position = Vector2(14, 14)
-	img_retrato.size = Vector2(150, 150)
-	img_retrato.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	img_retrato.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	caixa_dialogo.add_child(img_retrato)
-	lbl_nome = _label_dialogo(Vector2(185, 14), Vector2(800, 30), 22)
-	lbl_nome.add_theme_color_override("font_color", Color(0.93, 0.85, 0.65))
-	lbl_fala = _label_dialogo(Vector2(185, 50), Vector2(830, 100), 21)
-	lbl_fala.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var continuar := _label_dialogo(Vector2(860, 145), Vector2(170, 24), 15)
-	continuar.text = "Z para continuar"
-	continuar.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	caixa_dialogo.hide()
-
-
-# Cria um texto dentro da caixa de diálogo.
-func _label_dialogo(pos: Vector2, tamanho: Vector2, fonte: int) -> Label:
-	var l := Label.new()
-	l.position = pos
-	l.size = tamanho
-	l.add_theme_font_size_override("font_size", fonte)
-	caixa_dialogo.add_child(l)
-	return l
+	dialogo = CaixaDialogo.new()
+	add_child(dialogo)
+	caixa_dialogo = dialogo.caixa
 
 
 # Bloqueia a exploração enquanto os personagens conversam.
@@ -421,18 +392,21 @@ func _iniciar_dialogo() -> void:
 
 # Avança uma fala por pressionamento de Z e libera o jogador no final.
 func _proxima_fala() -> void:
+	if dialogo.digitando():
+		dialogo.completar()
+		return
 	indice_fala += 1
 	if indice_fala >= DIALOGO.size():
 		caixa_dialogo.hide()
 		await _mensagem("Gordot entrou para a equipe!")
 		return
 	var quem: String = DIALOGO[indice_fala][0]
-	lbl_nome.text = quem.to_upper()
-	lbl_fala.text = DIALOGO[indice_fala][1]
 	var sprite: AnimatedSprite2D = jogador.anim if quem == "Spike" else gordot_livre
-	img_retrato.texture = null
+	var textura: Texture2D = null
 	if is_instance_valid(sprite) and sprite.sprite_frames.has_animation("retrato"):
-		img_retrato.texture = FolhaSprites.textura(sprite, "retrato")
+		textura = FolhaSprites.textura(sprite, "retrato")
+	Sons.tocar("dialogo_avancar", 0.0, 0.03)
+	dialogo.exibir(quem, DIALOGO[indice_fala][1], textura)
 
 
 # -------------------------------------------------- Seguidor
@@ -450,3 +424,14 @@ func _seguir_spike(delta: float) -> void:
 	else:
 		_tempo_passos_gordot += delta
 	ultima_animacao_gordot = Seguidor.animar_caminhada(gordot_livre, movimento, ultima_animacao_gordot, _tempo_passos_gordot)
+
+
+func _objetivo() -> String:
+	var arvore := get_tree()
+	if arvore.get_meta("gordot_recrutado", false):
+		return "seguir com Gordot pela saída da sala"
+	if not arvore.get_meta("resgate_vencido", false):
+		return "investigar quem está preso nesta sala"
+	if not arvore.get_meta("chave_coletada", false):
+		return "pegar a chave da cela que o mercenário deixou cair"
+	return "libertar o prisioneiro com a chave"

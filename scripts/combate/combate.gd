@@ -66,6 +66,12 @@ var lbl_info: Label
 var lbl_mensagem: Label
 var lbl_turno: Label
 var lbl_combo: Label
+## Interface no padrão dos menus (scripts/menu/estilo_ui.gd): cartões da equipe, botões das
+## ações e o quadro de informação. Os rótulos acima continuam sendo a fonte do texto.
+var ui_equipe: Control
+var ui_opcoes: Control
+var ui_turno: Panel
+var lbl_rodada: Label
 
 
 func _ready() -> void:
@@ -87,7 +93,9 @@ func _ready() -> void:
 	_montar_ui()
 	_criar_combatentes()
 	Sons.tocar("inicio_combate", 0.0, 0.0)
-	Sons.tocar_musica("combate", 0.6)
+	# O confronto com o Líder tem trilha própria
+	Sons.tocar_musica("chefe" if batalha_chefe else "combate", 0.6)
+	Sons.tocar_ambiente("", 0.6)
 	await _mensagem(dados_encontro.inicio, 1.5)
 	_loop_combate()
 
@@ -150,6 +158,7 @@ func _turno_jogador(c: Combatente) -> void:
 func _turno_inimigo(c: Combatente) -> void:
 	lbl_turno.text = "Vez de: %s" % c.dados.nome.to_upper()
 	await get_tree().create_timer(0.4).timeout
+	await _furia_do_lider(c)
 	var possiveis := _vivos(monstros)
 	var alvo: Combatente = possiveis.pick_random()
 	var provocadores := possiveis.filter(func(m: Combatente) -> bool: return m.provocando > 0)
@@ -168,11 +177,28 @@ func _turno_inimigo(c: Combatente) -> void:
 		return
 	# No resgate, preserva a dificuldade inicial: especiais só após a primeira rodada.
 	var chance_especial := 0.20 if encontro == "resgate" else 0.35
+	if c.has_meta("furia"):
+		chance_especial = 0.6
 	if not c.dados.habilidades.is_empty() and (encontro != "resgate" or rodada > 1) and randf() < chance_especial:
 		var h: Habilidade = c.dados.habilidades[0]
 		await _golpe(c, alvo, h.multiplicador, h.nome, h.animacao, h.som, h.som_impacto)
 	else:
 		await _golpe(c, alvo, 1.0, "Ataque", "ataque", c.dados.som_ataque)
+
+
+## Chefe: abaixo da metade da vida, o Líder entra em fúria uma vez (ataque +25% e usa o
+## Golpe de Maça com mais frequência). Deixa o fim do confronto final mais tenso.
+func _furia_do_lider(c: Combatente) -> void:
+	if not batalha_chefe or c.dados.nome != "Líder" or c.has_meta("furia") or c.hp > c.hp_max / 2:
+		return
+	c.set_meta("furia", true)
+	c.dados.ataque = roundi(c.dados.ataque * 1.25)
+	c.modulate = Color(1.25, 0.8, 0.8)
+	lbl_combo.text = "O LÍDER ENFURECEU!"
+	Sons.tocar("furia", 0.0, 0.0)
+	EfeitosCombate.clarao(self, Color(1.0, 0.3, 0.25), 0.2)
+	await _mensagem("O Líder ruge de raiva: seus golpes ficam mais fortes!", 1.1)
+	lbl_combo.text = ""
 
 
 func _executar(c: Combatente, acao: Dictionary) -> void:
@@ -181,7 +207,7 @@ func _executar(c: Combatente, acao: Dictionary) -> void:
 			if _pode_colapso(c):
 				colapso_usado = true
 				colapso_carregando = true
-				Sons.tocar("magia_fogo")
+				Sons.tocar("colapso_carregar", 0.0, 0.0)
 				lbl_combo.text = "COLAPSO MAGMÁTICO"
 				await c.carregar_colapso()
 				await _mensagem("Thyr concentra energia. O Colapso será liberado no próximo turno!", 1.0)
@@ -463,11 +489,12 @@ func _liberar_colapso(c: Combatente) -> void:
 		if efeito != null:
 			FolhaSprites.posar(efeito, "efeito", i)
 		if i == 3:
-			Sons.tocar("impacto_forte")
+			Sons.tocar("colapso_explosao", 0.0, 0.0)
 			EfeitosCombate.clarao(self, Color(1.0, 0.55, 0.3), 0.26)
 			for alvo in atingidos:
-				# Poder inicial a balancear: cerca de 100 no chefe e 65 nos demais.
-				var poder := 35.0 + c.dados.poder_magico * 3.0 if alvo.dados.nome == "Líder" else 20.0 + c.dados.poder_magico * 2.0
+				# Com o poder mágico 22 do Thyr: cerca de 70 no Líder e 45 nos demais (antes 100/65,
+				# o que derrubava os lacaios de uma vez e encerrava o confronto final cedo demais).
+				var poder := 30.0 + c.dados.poder_magico * 1.9 if alvo.dados.nome == "Líder" else 14.0 + c.dados.poder_magico * 1.45
 				var dano := alvo.receber_dano(_calcular_dano_magico(poder, alvo))
 				_som_dano(alvo, "impacto_forte")
 				_numero_flutuante(alvo, str(dano), Color(1.0, 0.5, 0.2))
@@ -523,7 +550,7 @@ func _finalizar(vitoria: bool) -> void:
 	lbl_menu.text = ""
 	lbl_turno.text = ""
 	lbl_mensagem.text = dados_encontro.vitoria if vitoria else "DERROTA... os monstros caíram."
-	lbl_info.text = dados_encontro.info_vitoria if vitoria else "Pressione Z para tentar de novo."
+	lbl_info.text = dados_encontro.info_vitoria if vitoria else "Pressione Z para tentar de novo (os monstros voltam com pelo menos metade do HP)."
 	if vitoria:
 		_registrar_vitoria()
 	Sons.parar_musica(0.4)
@@ -543,19 +570,28 @@ func _finalizar(vitoria: bool) -> void:
 			if vitoria:
 				_voltar_para_exploracao()
 			else:
-				get_tree().reload_current_scene()
+				_tentar_de_novo()
 			return
 		get_tree().quit()
 
 
-## Vitória: grava no Progresso os itens usados, o MP (com recuperação parcial) e as moedas.
+## Derrota: recomeça o combate com a equipe recomposta (mínimo de 50% de HP), para o
+## HP persistente nunca deixar o jogador preso numa luta impossível.
+func _tentar_de_novo() -> void:
+	if veio_da_exploracao:
+		Progresso.recompor_para_nova_tentativa()
+	get_tree().reload_current_scene()
+
+
+## Vitória: grava no Progresso os itens usados, HP/SP/MP (scripts/comum/progresso.gd) e as moedas.
 func _registrar_vitoria() -> void:
 	for id: String in itens:
 		var usados := Progresso.quantidade_de(id) - int(itens[id])
 		if usados > 0:
 			Progresso.remover_item(id, usados)
-	for m in monstros:
-		Progresso.registrar_mp_pos_combate(m.dados.nome, m.mp, m.mp_max)
+	if veio_da_exploracao:
+		for m in monstros:
+			Progresso.registrar_status_pos_combate(m.dados.nome, m.hp, m.hp_max, m.sp, m.dados.sp_max, m.mp, m.mp_max)
 	var recompensa := int(dados_encontro.get("recompensa", 0))
 	if recompensa > 0:
 		Progresso.ganhar_dinheiro(recompensa)
@@ -582,10 +618,9 @@ func _abrir_menu(novas: Array[String], novo_estado: Estado, ids: Array[String] =
 
 
 func _desenhar_menu() -> void:
-	var texto := ""
-	for i in opcoes.size():
-		texto += ("> " if i == indice else "   ") + opcoes[i] + "\n"
-	lbl_menu.text = texto
+	lbl_menu.text = ""
+	_desenhar_botoes()
+	_desenhar_equipe()
 	_atualizar_info()
 
 
@@ -712,7 +747,8 @@ func _escolher_alvo(lista: Array[Combatente]) -> void:
 	alvos = lista
 	indice_alvo = 0
 	estado = Estado.ESCOLHER_ALVO
-	lbl_menu.text = "Escolha o alvo\n\n< setas >\nZ confirma / X volta"
+	lbl_menu.text = "ESCOLHA O ALVO\n\n← → ou ↑ ↓   trocar\nZ   confirmar\nX   voltar"
+	_desenhar_botoes()
 	_marcar_alvo()
 
 
@@ -742,6 +778,8 @@ func _emitir(acao: Dictionary) -> void:
 	estado = Estado.AGUARDANDO
 	lbl_menu.text = ""
 	lbl_info.text = ""
+	_desenhar_botoes()
+	_desenhar_equipe()
 	acao_escolhida.emit(acao)
 
 
@@ -752,7 +790,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if vitoria_obtida:
 				_voltar_para_exploracao()
 			else:
-				get_tree().reload_current_scene()
+				_tentar_de_novo()
 		return
 
 	match estado:
@@ -835,7 +873,11 @@ func _criar_combatentes() -> void:
 	for i in dados_monstros.size():
 		var c := _novo_combatente(dados_monstros[i], POS_MONSTROS[i % POS_MONSTROS.size()])
 		if veio_da_exploracao:
+			# Status persistentes: cada combate começa como o anterior terminou
+			c.hp = Progresso.hp_de(c.dados.nome)
+			c.sp = Progresso.sp_de(c.dados.nome)
 			c.mp = Progresso.mp_de(c.dados.nome)
+			c.queue_redraw()
 		monstros.append(c)
 	var posicoes: Array = dados_encontro.posicoes
 	for i in dados_inimigos.size():
@@ -891,27 +933,104 @@ func _montar_ui() -> void:
 	var camada := CanvasLayer.new()
 	add_child(camada)
 
-	var painel := Panel.new()
-	painel.position = Vector2(0, 545)
-	painel.size = Vector2(1280, 175)
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = Color(0.1, 0.09, 0.12)
-	estilo.border_color = Color(0.45, 0.4, 0.5)
-	estilo.set_border_width_all(3)
-	painel.add_theme_stylebox_override("panel", estilo)
-	camada.add_child(painel)
-
-	lbl_status = _label(painel, Vector2(16, 10), Vector2(470, 160), 17)
-	lbl_menu = _label(painel, Vector2(490, 6), Vector2(300, 165), 17)
-	lbl_info = _label(painel, Vector2(800, 15), Vector2(460, 150), 18)
+	# Painel inferior: pedra e ouro, como o inventário e a pausa
+	var painel := EstiloUI.painel(camada, Vector2(8, 530), Vector2(1264, 182))
+	ui_equipe = Control.new()
+	ui_equipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.add_child(ui_equipe)
+	ui_opcoes = Control.new()
+	ui_opcoes.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.add_child(ui_opcoes)
+	# Quadro de informação (descrição da ação, alvo escolhido, recompensa)
+	var quadro_info := EstiloUI.quadro(painel, Vector2(810, 14), Vector2(438, 154))
+	lbl_info = _label(quadro_info, Vector2(14, 10), Vector2(410, 134), 17)
 	lbl_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_info.add_theme_color_override("font_color", EstiloUI.PERGAMINHO)
+	# Texto livre do meio (escolha de alvo, avisos); os botões ficam em ui_opcoes
+	lbl_menu = _label(painel, Vector2(510, 16), Vector2(290, 150), 16)
+	lbl_menu.add_theme_color_override("font_color", EstiloUI.TEXTO)
+	lbl_status = _label(painel, Vector2.ZERO, Vector2.ZERO, 1)
+	lbl_status.hide()
 
-	lbl_turno = _label(camada, Vector2(20, 20), Vector2(400, 30), 22)
-	lbl_mensagem = _label(camada, Vector2(0, 70), Vector2(1280, 40), 22)
-	lbl_mensagem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_combo = _label(camada, Vector2(0, 120), Vector2(1280, 50), 32)
-	lbl_combo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_combo.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))
+	# Topo: de quem é a vez e a rodada
+	ui_turno = Panel.new()
+	ui_turno.position = Vector2(16, 14)
+	ui_turno.size = Vector2(300, 44)
+	ui_turno.add_theme_stylebox_override("panel", EstiloUI.caixa(Color(EstiloUI.PEDRA, 0.88), EstiloUI.BRONZE, 2, 3))
+	camada.add_child(ui_turno)
+	lbl_turno = _label(ui_turno, Vector2(14, 0), Vector2(200, 44), 20)
+	lbl_turno.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl_turno.add_theme_color_override("font_color", EstiloUI.OURO)
+	lbl_rodada = _label(ui_turno, Vector2(180, 0), Vector2(108, 44), 15)
+	lbl_rodada.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl_rodada.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	lbl_rodada.add_theme_color_override("font_color", EstiloUI.APAGADO)
+
+	# Mensagens da batalha e anúncios de combo: texto com fundo de pedra (AvisoTexto)
+	lbl_mensagem = AvisoTexto.new()
+	lbl_mensagem.position = Vector2(0, 74)
+	lbl_mensagem.size = Vector2(1280, 40)
+	lbl_mensagem.add_theme_font_size_override("font_size", 21)
+	camada.add_child(lbl_mensagem)
+	lbl_combo = AvisoTexto.new()
+	lbl_combo.cor_borda = Color(0.85, 0.6, 1.0)
+	lbl_combo.margem = Vector2(28, 8)
+	lbl_combo.position = Vector2(0, 132)
+	lbl_combo.size = Vector2(1280, 50)
+	lbl_combo.add_theme_font_size_override("font_size", 30)
+	lbl_combo.add_theme_color_override("font_color", Color(0.9, 0.7, 1.0))
+	lbl_combo.add_theme_constant_override("outline_size", 7)
+	camada.add_child(lbl_combo)
+
+
+## Cartões da equipe no painel: retrato, nome e barras de HP, SP e MP. O monstro da vez brilha.
+func _desenhar_equipe() -> void:
+	if ui_equipe == null:
+		return
+	# Tira da tela agora e apaga depois: o botão sob o mouse pode estar no meio
+	# do próprio sinal (mouse_entered), e apagá-lo na hora fechava o jogo.
+	for filho in ui_equipe.get_children():
+		ui_equipe.remove_child(filho)
+		filho.queue_free()
+	for i in monstros.size():
+		var m := monstros[i]
+		var da_vez := m == atual and estado != Estado.AGUARDANDO
+		var cartao := EstiloUI.quadro(ui_equipe, Vector2(14, 12 + i * 54), Vector2(480, 50), da_vez)
+		if not m.vivo:
+			cartao.modulate = Color(1, 1, 1, 0.45)
+		EstiloUI.espaco_item(cartao, Vector2(4, 3), 44, CaixaDialogo.retrato(m.dados.nome))
+		EstiloUI.rotulo(cartao, m.dados.nome.to_upper(), Vector2(56, 0), Vector2(90, 50), 16,
+			EstiloUI.OURO if da_vez else EstiloUI.TEXTO, 3)
+		var barras := [["HP", m.hp, m.hp_max, EstiloUI.VIDA], ["SP", m.sp, m.dados.sp_max, Color(0.95, 0.75, 0.3)],
+			["MP", m.mp, m.mp_max, EstiloUI.MANA]]
+		for k in barras.size():
+			var b: Array = barras[k]
+			var x := 146.0 + k * 110.0
+			var baixo: bool = b[0] == "HP" and b[1] <= b[2] * 0.3
+			EstiloUI.rotulo(cartao, "%s %d/%d" % [b[0], b[1], b[2]], Vector2(x, 4), Vector2(104, 20), 12,
+				EstiloUI.PENALIDADE if baixo else EstiloUI.APAGADO, 2)
+			EstiloUI.barra(cartao, Vector2(x, 28), 98, float(b[1]), float(b[2]), b[3], 9)
+
+
+## Botões das ações (Atacar, Especial...) no meio do painel.
+func _desenhar_botoes() -> void:
+	if ui_opcoes == null:
+		return
+	# Tira da tela agora e apaga depois: o botão sob o mouse pode estar no meio
+	# do próprio sinal (mouse_entered), e apagá-lo na hora fechava o jogo.
+	for filho in ui_opcoes.get_children():
+		ui_opcoes.remove_child(filho)
+		filho.queue_free()
+	if estado in [Estado.AGUARDANDO, Estado.ESCOLHER_ALVO]:
+		return
+	var altura := 24.0 if opcoes.size() > 5 else 28.0
+	for i in opcoes.size():
+		var escolhida := i == indice
+		var botao := EstiloUI.quadro(ui_opcoes, Vector2(506, 12 + i * (altura + 2)), Vector2(290, altura), escolhida)
+		EstiloUI.rotulo(botao, opcoes[i], Vector2(26, 0), Vector2(258, altura), 15,
+			EstiloUI.OURO if escolhida else EstiloUI.TEXTO, 3)
+		if escolhida:
+			botao.add_child(EstiloUI.losango(Vector2(13, altura / 2.0), 7, EstiloUI.CRISTAL))
 
 
 func _label(pai: Node, pos: Vector2, tamanho: Vector2, fonte: int) -> Label:
@@ -931,6 +1050,9 @@ func _atualizar_status() -> void:
 		texto += "%-7s HP %d/%d  SP %d/%d  MP %d/%d\n" % [m.dados.nome.to_upper(), m.hp, m.hp_max, m.sp, m.dados.sp_max, m.mp, m.mp_max]
 	texto += "\nRodada %d" % rodada
 	lbl_status.text = texto
+	if lbl_rodada:
+		lbl_rodada.text = "RODADA %d" % rodada
+	_desenhar_equipe()
 	for c in monstros + inimigos:
 		c.queue_redraw()
 

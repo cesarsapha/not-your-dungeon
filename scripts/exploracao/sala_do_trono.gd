@@ -29,11 +29,9 @@ var fala := -1
 var autoteste := false
 
 var lbl_dica: Label
-var lbl_objetivo: Label
+var hud: HudExploracao
 var caixa: Panel
-var lbl_nome: Label
-var lbl_fala: Label
-var img_retrato: TextureRect
+var dialogo: CaixaDialogo
 
 
 func _ready() -> void:
@@ -46,6 +44,7 @@ func _ready() -> void:
 	_montar_ui()
 	_atualizar_objetivo()
 	Sons.tocar_musica("sala_do_trono", 1.5)
+	Sons.tocar_ambiente(Cenarios.ambiente("sala_do_trono"))
 	if autoteste:
 		_teste_automatico()
 
@@ -88,36 +87,17 @@ func _montar_cenario() -> void:
 func _montar_ui() -> void:
 	var camada := CanvasLayer.new()
 	add_child(camada)
-	lbl_objetivo = _label(camada, Vector2(20, 16), Vector2(700, 30), 20)
-	lbl_dica = _label(camada, Vector2(0, 470), Vector2(1280, 30), 20)
-	lbl_dica.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl_dica.add_theme_color_override("font_outline_color", Color.BLACK)
-	lbl_dica.add_theme_constant_override("outline_size", 6)
+	hud = HudExploracao.new()
+	add_child(hud)
+	lbl_dica = AvisoTexto.new()
+	lbl_dica.position = Vector2(0, 470)
+	lbl_dica.size = Vector2(1280, 30)
+	lbl_dica.add_theme_font_size_override("font_size", 19)
+	camada.add_child(lbl_dica)
 
-	caixa = Panel.new()
-	caixa.position = Vector2(120, 520)
-	caixa.size = Vector2(1040, 180)
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = Color(0.07, 0.06, 0.09, 0.95)
-	estilo.border_color = Color(0.5, 0.45, 0.55)
-	estilo.set_border_width_all(3)
-	caixa.add_theme_stylebox_override("panel", estilo)
-	camada.add_child(caixa)
-	img_retrato = TextureRect.new()
-	img_retrato.position = Vector2(14, 14)
-	img_retrato.size = Vector2(150, 150)
-	img_retrato.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	img_retrato.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	img_retrato.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	caixa.add_child(img_retrato)
-	lbl_nome = _label(caixa, Vector2(185, 14), Vector2(800, 30), 22)
-	lbl_nome.add_theme_color_override("font_color", Color(0.93, 0.85, 0.65))
-	lbl_fala = _label(caixa, Vector2(185, 50), Vector2(830, 110), 21)
-	lbl_fala.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var continuar := _label(caixa, Vector2(860, 145), Vector2(170, 24), 15)
-	continuar.text = "Z para continuar"
-	continuar.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	caixa.visible = false
+	dialogo = CaixaDialogo.new()
+	add_child(dialogo)
+	caixa = dialogo.caixa
 
 
 func _label(pai: Node, pos: Vector2, tamanho: Vector2, fonte: int) -> Label:
@@ -134,7 +114,7 @@ func _process(_delta: float) -> void:
 		lbl_dica.text = ""
 		return
 	if _perto_do_zork():
-		lbl_dica.text = "Z: falar com o Imperador"
+		lbl_dica.text = "[Z] Falar com o Imperador"
 	elif falou and _na_saida():
 		_sair()
 	elif not falou and _na_saida():
@@ -168,6 +148,9 @@ func _iniciar_dialogo() -> void:
 
 
 func _proxima_fala() -> void:
+	if dialogo.digitando():
+		dialogo.completar()
+		return
 	fala += 1
 	Sons.tocar("dialogo_avancar", 0.0, 0.03)
 	if fala >= DIALOGO.size():
@@ -178,18 +161,16 @@ func _proxima_fala() -> void:
 		_atualizar_objetivo()
 		return
 	var quem: String = DIALOGO[fala][0]
-	lbl_nome.text = quem.to_upper()
-	lbl_fala.text = DIALOGO[fala][1]
-	img_retrato.texture = retratos[quem]
+	dialogo.exibir(quem, DIALOGO[fala][1], retratos[quem])
 	if autoteste:
 		print("%s: %s" % [quem, DIALOGO[fala][1]])
 
 
 func _atualizar_objetivo() -> void:
 	if falou:
-		lbl_objetivo.text = "Objetivo: buscar cristais (saia pela escada de baixo)"
+		hud.objetivo("buscar cristais: saia pela escada de baixo")
 	else:
-		lbl_objetivo.text = "Objetivo: falar com o Imperador Zork"
+		hud.objetivo("falar com o Imperador Zork")
 
 
 func _sair() -> void:
