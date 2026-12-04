@@ -10,6 +10,11 @@ const PROXIMA_CENA := "res://cenas/camara_cristais.tscn"
 
 # Área que ativa a passagem para a próxima sala.
 const AREA_SAIDA := Rect2(915, 285, 80, 50)
+# Volta pela escadaria do alto, para a sala do trono.
+const SALA_ANTERIOR := "res://cenas/sala_do_trono.tscn"
+const AREA_VOLTA := Rect2(405, 175, 85, 22)
+# Onde o grupo aparece ao voltar da câmara dos cristais (junto da saída, do lado de dentro).
+const CHEGADA_DA_CAMARA := Vector2(950, 352)
 
 # Picareta que o Spike precisa pegar para minerar o cristal na próxima sala.
 const PONTO_PICARETA := Vector2(640, 545)
@@ -72,6 +77,16 @@ func _ready() -> void:
 	])
 
 	add_child(jogador)
+	if Navegacao.origem(get_tree()) == PROXIMA_CENA:
+		jogador.position = CHEGADA_DA_CAMARA
+	# Gordot acompanha se o grupo voltou até aqui depois do resgate
+	if Progresso.na_equipe("Gordot"):
+		var gordot := Seguidor.criar("res://arte/personagens/monstros/gordot_sprites", 125.0, jogador)
+		gordot.position = jogador.position + Vector2(0, -4)   # logo atrás: o Spike fica na frente
+		y_sort_enabled = true     # quem está mais abaixo fica na frente
+		add_child(gordot)
+	MarcadorSaida.criar(self, AREA_SAIDA, jogador)
+	MarcadorSaida.criar(self, AREA_VOLTA, jogador, Vector2.UP)
 
 	# A picareta só aparece se ainda não foi pega
 	if not get_tree().get_meta("picareta_coletada", false):
@@ -125,15 +140,22 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(picareta) and picareta.perto(jogador.position):
 		_mostrar_aviso("[Z] Pegar picareta")
 	elif AREA_SAIDA.has_point(jogador.position) and not tem_picareta:
-		# A câmara dos cristais não tem volta: sem picareta o jogador ficaria preso
+		# Sem a picareta não há o que fazer na câmara dos cristais
 		_mostrar_aviso("Melhor levar aquela picareta para os cristais...")
 	elif AREA_SAIDA.has_point(jogador.position):
-		# Bloqueia a movimentação durante a troca de cena.
-		jogador.bloqueado = true
-		Sons.tocar("transicao_sala", 0.0, 0.04)
-		get_tree().change_scene_to_file(PROXIMA_CENA)
+		_trocar_sala(PROXIMA_CENA)
+	elif AREA_VOLTA.has_point(jogador.position):
+		_trocar_sala(SALA_ANTERIOR)
 	elif aviso.visible and not aviso.text.begins_with("Picareta"):
 		aviso.hide()
+
+
+# Bloqueia a movimentação e troca de sala.
+func _trocar_sala(cena: String) -> void:
+	jogador.bloqueado = true
+	Sons.tocar("transicao_sala", 0.0, 0.04)
+	Navegacao.saindo_de(self)
+	get_tree().change_scene_to_file(cena)
 
 
 # Z perto da picareta: pega e guarda (fica marcado para as próximas salas).

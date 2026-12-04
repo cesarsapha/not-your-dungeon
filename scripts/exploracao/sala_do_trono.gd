@@ -27,6 +27,8 @@ var retratos := {}
 var falou := false
 var fala := -1
 var autoteste := false
+## Entrou voltando do corredor (aparece na escada de baixo).
+var voltou := false
 
 var lbl_dica: Label
 var hud: HudExploracao
@@ -37,8 +39,12 @@ var dialogo: CaixaDialogo
 func _ready() -> void:
 	autoteste = "--autoteste" in OS.get_cmdline_user_args()
 	RenderingServer.set_default_clear_color(Color(0.04, 0.05, 0.07))   # laterais fora do cenário
+	# Voltando do corredor: a conversa com o Zork já aconteceu e o progresso continua
+	voltou = Navegacao.origem(get_tree()) == PROXIMA_CENA
+	if voltou:
+		falou = true
 	# Começo da fase: o Spike ainda não tem a picareta do corredor
-	if get_tree().has_meta("picareta_coletada"):
+	elif get_tree().has_meta("picareta_coletada"):
 		get_tree().remove_meta("picareta_coletada")
 	_montar_cenario()
 	_montar_ui()
@@ -78,9 +84,16 @@ func _montar_cenario() -> void:
 	retratos["Zork"] = FolhaSprites.textura(zork, "retrato")
 
 	jogador = Jogador.new()
-	jogador.position = p(512, 640)
+	jogador.position = p(512, 690) if voltou else p(512, 640)
 	jogador.limites = Rect2(p(170, 420), p(860, 735) - p(170, 420))
 	mundo.add_child(jogador)
+	# Gordot acompanha se o grupo voltou até aqui depois do resgate
+	if Progresso.na_equipe("Gordot"):
+		var gordot := Seguidor.criar("res://arte/personagens/monstros/gordot_sprites", 125.0, jogador)
+		gordot.position = jogador.position + Vector2(0, -4)   # logo atrás: o Spike fica na frente
+		mundo.add_child(gordot)
+	# Seta da saída (escada de baixo)
+	MarcadorSaida.criar(self, Rect2(p(512, 0).x - 40, p(0, 712).y, 80, 20), jogador, Vector2.DOWN)
 	retratos["Spike"] = FolhaSprites.textura(jogador.anim, "retrato")
 
 
@@ -182,6 +195,7 @@ func _sair() -> void:
 	var t := create_tween()
 	t.tween_property(self, "modulate", Color.BLACK, 0.5)
 	await t.finished
+	Navegacao.saindo_de(self)
 	get_tree().change_scene_to_file(PROXIMA_CENA)
 
 

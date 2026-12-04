@@ -33,7 +33,7 @@ const SALAS := [
 	"biblioteca", "corredor_prisoes", "cela_thyr", "sala_final",
 ]
 ## Metadados da SceneTree que não fazem parte do progresso (testes e combate em andamento).
-const METAS_IGNORADAS := ["teste_fluxo", "revisao_salas", "encontro", "fase_concluida"]
+const METAS_IGNORADAS := ["teste_fluxo", "revisao_salas", "encontro", "fase_concluida", "sala_origem"]
 
 ## Desligado nos testes automáticos de combate/sala, para não sobrescrever o save do jogador.
 var ativo := true

@@ -123,7 +123,7 @@ func _cabecalho() -> void:
 	EstiloUI.divisoria(conteudo, Vector2(24, 78), TAMANHO_PAINEL.x - 48)
 
 
-## Coluna da esquerda: um cartão por monstro, com retrato, HP e MP.
+## Coluna da esquerda: um cartão por monstro, com retrato, HP, SP e MP.
 func _cartoes_equipe(ativo: bool) -> void:
 	for i in Progresso.equipe.size():
 		var nome: String = Progresso.equipe[i]
@@ -133,18 +133,24 @@ func _cartoes_equipe(ativo: bool) -> void:
 		if escolhido and not ativo:
 			cartao.add_theme_stylebox_override("panel", EstiloUI.caixa(Color(EstiloUI.PEDRA_CLARA, 0.9), Color(EstiloUI.OURO, 0.45), 2, 3))
 		EstiloUI.espaco_item(cartao, Vector2(10, 12), 78, CaixaDialogo.retrato(nome))
-		EstiloUI.rotulo(cartao, nome.to_upper(), Vector2(100, 8), Vector2(180, 28), 21,
+		EstiloUI.rotulo(cartao, nome.to_upper(), Vector2(100, 4), Vector2(180, 28), 21,
 			EstiloUI.OURO if escolhido else EstiloUI.TEXTO)
 		var hp_max := _hp(d)
 		var hp := Progresso.hp_de(nome)
-		var mp := Progresso.mp_de(nome)
-		EstiloUI.rotulo(cartao, "HP", Vector2(100, 40), Vector2(30, 20), 13, EstiloUI.APAGADO, 2)
-		EstiloUI.barra(cartao, Vector2(130, 47), 96, hp, hp_max, EstiloUI.VIDA)
-		EstiloUI.rotulo(cartao, "%d/%d" % [hp, hp_max], Vector2(222, 40), Vector2(62, 20), 13,
-			EstiloUI.TEXTO if hp > hp_max * 0.3 else EstiloUI.PENALIDADE, 2, HORIZONTAL_ALIGNMENT_RIGHT)
-		EstiloUI.rotulo(cartao, "MP", Vector2(100, 66), Vector2(30, 20), 13, EstiloUI.APAGADO, 2)
-		EstiloUI.barra(cartao, Vector2(130, 73), 96, mp, d.mp_max, EstiloUI.MANA)
-		EstiloUI.rotulo(cartao, "%d/%d" % [mp, d.mp_max], Vector2(222, 66), Vector2(62, 20), 13, EstiloUI.TEXTO, 2, HORIZONTAL_ALIGNMENT_RIGHT)
+		# Três linhas: HP, SP e MP
+		var linhas := [
+			["HP", hp, hp_max, EstiloUI.VIDA],
+			["SP", Progresso.sp_de(nome), d.sp_max, EstiloUI.ESPECIAL],
+			["MP", Progresso.mp_de(nome), d.mp_max, EstiloUI.MANA],
+		]
+		for j in linhas.size():
+			var l: Array = linhas[j]
+			var y := 32.0 + j * 22.0
+			EstiloUI.rotulo(cartao, l[0], Vector2(100, y), Vector2(30, 20), 13, EstiloUI.APAGADO, 2)
+			EstiloUI.barra(cartao, Vector2(130, y + 7), 96, l[1], l[2], l[3])
+			var baixo: bool = j == 0 and l[1] <= l[2] * 0.3
+			EstiloUI.rotulo(cartao, "%d/%d" % [l[1], l[2]], Vector2(222, y), Vector2(62, 20), 13,
+				EstiloUI.PENALIDADE if baixo else EstiloUI.TEXTO, 2, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _hp(d: DadosUnidade) -> int:
@@ -507,10 +513,13 @@ func _escolha_alvo(id: String, caixa: Control, largura: float) -> void:
 		else:
 			var hp_max := Progresso.hp_max_de(nome)
 			var mp_max := Progresso.dados_personagem(nome).mp_max
-			EstiloUI.barra(linha, Vector2(84, 42), 150, Progresso.hp_de(nome), hp_max, EstiloUI.VIDA)
-			EstiloUI.rotulo(linha, "HP %d/%d" % [Progresso.hp_de(nome), hp_max], Vector2(240, 34), Vector2(120, 22), 13, EstiloUI.TEXTO, 2)
-			EstiloUI.barra(linha, Vector2(84, 62), 150, Progresso.mp_de(nome), mp_max, EstiloUI.MANA)
-			EstiloUI.rotulo(linha, "MP %d/%d" % [Progresso.mp_de(nome), mp_max], Vector2(240, 54), Vector2(120, 22), 13, EstiloUI.TEXTO, 2)
+			var sp_max := Progresso.dados_personagem(nome).sp_max
+			EstiloUI.barra(linha, Vector2(84, 38), 150, Progresso.hp_de(nome), hp_max, EstiloUI.VIDA)
+			EstiloUI.rotulo(linha, "HP %d/%d" % [Progresso.hp_de(nome), hp_max], Vector2(240, 30), Vector2(120, 22), 13, EstiloUI.TEXTO, 2)
+			EstiloUI.barra(linha, Vector2(84, 54), 150, Progresso.sp_de(nome), sp_max, EstiloUI.ESPECIAL)
+			EstiloUI.rotulo(linha, "SP %d/%d" % [Progresso.sp_de(nome), sp_max], Vector2(240, 46), Vector2(120, 22), 13, EstiloUI.TEXTO, 2)
+			EstiloUI.barra(linha, Vector2(84, 70), 150, Progresso.mp_de(nome), mp_max, EstiloUI.MANA)
+			EstiloUI.rotulo(linha, "MP %d/%d" % [Progresso.mp_de(nome), mp_max], Vector2(240, 62), Vector2(120, 22), 13, EstiloUI.TEXTO, 2)
 
 
 func _ids_bolsa() -> Array[String]:

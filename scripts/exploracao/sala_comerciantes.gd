@@ -52,7 +52,9 @@ func _ready() -> void:
 	adicionar_interacao(Vector2(430, 475), func() -> String:
 		return "Afagar o animal de carga", _afagar_animal, 80.0)
 
-	adicionar_saida(Rect2(345, 266, 62, 46), PROXIMA_CENA)
+	adicionar_saida(Rect2(345, 266, 62, 46), PROXIMA_CENA, Callable(), "", true, Vector2(420, 322))
+	# Volta pela passagem leste, para a sala de tesouros
+	adicionar_volta(Rect2(1015, 482, 28, 58), "res://cenas/sala_tesouros.tscn", Vector2(990, 520))
 	hud.objetivo("negociar com os kobolds e seguir para a biblioteca")
 
 	if not Progresso.tem("comerciantes_visto"):

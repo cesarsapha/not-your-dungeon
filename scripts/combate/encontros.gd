@@ -53,7 +53,7 @@ static func dados(id: String) -> Dictionary:
 	# vida, resistência mágica e ataque deste grupo aumentam só neste encontro.
 	# Abaixo da metade da vida o Líder entra em fúria (combate.gd, _furia_do_lider).
 	_reforcar(grupo[0], 95, 6, 4)
-	_reforcar(grupo[1], 380, 9, 0)
+	_reforcar(grupo[1], 345, 9, 0)     # era 380: chefe estava forte demais nos testes manuais
 	_reforcar(grupo[2], 75, 5, 3)
 	return {
 		"inimigos": grupo, "posicoes": POS_FINAL, "cenario": "sala_final",

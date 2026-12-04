@@ -33,8 +33,14 @@ func saida_tela() -> Rect2:
 	return Rect2(592, 240, 85, 45)
 
 
+func chegada_tela() -> Vector2:
+	return Vector2(640, 305)
+
+
 func _ready() -> void:
 	montar_corredor("corredor_biblioteca", PROXIMA_CENA)
+	# Volta pelo arco leste, para a sala dos kobolds
+	adicionar_volta(Rect2(972, 505, 25, 50), "res://cenas/sala_comerciantes.tscn", entrada_tela())
 	if not Cenarios.tem_definitivo("corredor_biblioteca"):
 		for dados in [[Vector2(470, 380), 1], [Vector2(560, 610), 2], [Vector2(820, 600), 3], [Vector2(930, 470), 4]]:
 			mundo.add_child(Decoracao.criar(Decoracao.Tipo.LIVROS, dados[0], Vector2(90, 40), false, dados[1]))

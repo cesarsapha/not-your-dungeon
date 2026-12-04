@@ -8,6 +8,8 @@ const TEXTURA_FLECHA := "res://arte/objetos/flecha.png"
 
 # Próxima sala da primeira fase.
 const PROXIMA_CENA := "res://cenas/sala_resgate.tscn"
+# Volta pela abertura da caverna à esquerda, para o corredor.
+const SALA_ANTERIOR := "res://cenas/corredor.tscn"
 
 # Configurações de interação.
 const DISTANCIA_INTERACAO := 55.0
@@ -27,6 +29,7 @@ var deslocamento: float
 # Posições das interações da sala.
 var ponto_mineracao: Vector2
 var ponto_saida: Vector2
+var area_volta: Rect2
 
 # Controle do progresso da mineração.
 var picaretadas := 0
@@ -114,6 +117,15 @@ func _ready() -> void:
 
 	jogador.area_caminhavel = poligono
 	add_child(jogador)
+	# Voltando da sala de resgate: aparece junto da escada da direita
+	if Navegacao.origem(get_tree()) == PROXIMA_CENA:
+		jogador.position = _coordenada(Vector2(990, 430))
+	# Gordot acompanha se o grupo voltou até aqui depois do resgate
+	if Progresso.na_equipe("Gordot"):
+		var gordot := Seguidor.criar("res://arte/personagens/monstros/gordot_sprites", 125.0, jogador)
+		gordot.position = jogador.position + Vector2(0, -4)   # logo atrás: o Spike fica na frente
+		y_sort_enabled = true     # quem está mais abaixo fica na frente
+		add_child(gordot)
 
 	# -------------------------------------------------- Interações
 
@@ -122,6 +134,10 @@ func _ready() -> void:
 
 	# Saída para a sala de resgate.
 	ponto_saida = _coordenada(Vector2(1045, 335))
+	# Volta: topo da abertura da caverna (a entrada fica logo abaixo).
+	area_volta = Rect2(_coordenada(Vector2(262, 262)), Vector2(105, 22) * escala)
+	MarcadorSaida.criar(self, Rect2(ponto_saida - Vector2(25, 25), Vector2(50, 50)), jogador, Vector2.UP)
+	MarcadorSaida.criar(self, area_volta, jogador, Vector2.UP)
 
 	_criar_aviso()
 	_criar_flecha()
@@ -201,9 +217,16 @@ func _process(_delta: float) -> void:
 			# Libera a passagem somente após a emboscada.
 			jogador.bloqueado = true
 			Sons.tocar("transicao_sala", 0.0, 0.04)
+			Navegacao.saindo_de(self)
 			get_tree().change_scene_to_file(PROXIMA_CENA)
 		else:
 			_mostrar_aviso("Preciso coletar os cristais.")
+
+	elif area_volta.has_point(jogador.position):
+		jogador.bloqueado = true
+		Sons.tocar("transicao_sala", 0.0, 0.04)
+		Navegacao.saindo_de(self)
+		get_tree().change_scene_to_file(SALA_ANTERIOR)
 
 	else:
 		aviso.hide()

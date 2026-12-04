@@ -23,7 +23,7 @@ Tela inicial -> sala do trono -> corredor -> câmara dos cristais -> sala de res
 | `cenas/corredor_biblioteca.tscn` | `corredor_biblioteca.gd` | Livros espalhados, 2 moedas |
 | `cenas/biblioteca.tscn` | `biblioteca.gd` | Emboscada dos 3 magos -> combate `biblioteca`; depois, 3 pergaminhos no chão (a saída exige os três). Easter egg: insistir 5 vezes na estante da direita dá o **Cristal Oculto** |
 | `cenas/corredor_prisoes.tscn` | `corredor_prisoes.gd` | Correntes, 1 éter, 2 moedas |
-| `cenas/cela_thyr.tscn` | `cela_thyr.gd` | Alavanca abre a grade; falar com Thyr o recruta; Thyr acende o braseiro (ponto de descanso: MP cheio) |
+| `cenas/cela_thyr.tscn` | `cela_thyr.gd` | Alavanca abre a grade; falar com Thyr o recruta; Thyr acende o braseiro (ponto de descanso: MP cheio, uma única vez) |
 | `cenas/sala_final.tscn` | `sala_final.gd` | Apresentação do Líder -> combate `final`; depois, encerramento narrativo com Zork |
 | `cenas/fase_concluida.tscn` | `fase_concluida.gd` | Tela "1.1" ou "masmorra_1" (fim da demo; Z volta à tela inicial e limpa o progresso) |
 
@@ -75,7 +75,7 @@ Comprar/vender com esquerda/direita, Z confirma, X sai. Estoque em `Loja.ESTOQUE
 ### Magias e MP (`scripts/combate/magia.gd`, `banco_dados.gd`)
 Nova opção **Magia** no menu de combate. Dano mágico = base + poder mágico × multiplicador
 − resistência mágica × 0,5. O MP sobra entre combates; ao vencer, recupera 50% do que falta;
-o braseiro da cela recupera tudo.
+o braseiro da cela recupera tudo (só pode ser usado uma vez).
 
 | Magia | Origem | MP | Alvo | Efeito |
 |---|---|---:|---|---|
@@ -101,19 +101,32 @@ Atributos mágicos dos outros: Spike MP 15 / poder 8 / res. 5; Gordot MP 12 / po
 |---|---|---:|
 | `resgate` (Fase 1.1) | 2 lacaios | 15 moedas |
 | `biblioteca` (Fase 1.3) | 3 magos (HP 100, ATQ 10, DEF 3, VEL 9, MP 40, poder 21) | 40 moedas |
-| `final` (Fase 1.5) | Líder (HP 300, res. 8), lacaio (HP 80), arqueiro (HP 65) | 60 moedas |
+| `final` (Fase 1.5) | Líder (HP 345, res. 9), lacaio (HP 95), arqueiro (HP 75) | 60 moedas |
 
 Balanceamento da versão final, medido com o bot (especiais, magias e combos): biblioteca
 em 4 rodadas (Spike ~40–45%, Gordot ~70%); final aberto direto, sem equipamentos, em 8–9
 rodadas, com um monstro costumando cair; final no fluxo completo, com equipamentos, em 7
 rodadas (Spike 68%, Gordot 32%, Thyr 41%). Antes o final acabava em 4 rodadas com a equipe
 quase intacta. Ajustes: Colapso Magmático ~70 no Líder e ~45 nos demais (era ~100/65),
-Investida Dupla 0,65 (era 0,8), Líder 380 HP / ATQ 33 com **fúria** abaixo de 50% (ATQ +25%),
+Investida Dupla 0,65 (era 0,8), Líder 345 HP (era 380, reduzido após o teste manual) / ATQ 33 com **fúria** abaixo de 50% (ATQ +25%),
 lacaio 95 HP / ATQ 22 e arqueiro 75 HP / ATQ 24 no final.
 
 Economia: ~125 moedas até a loja dos kobolds (resgate 15, corredor estreito 45, tesouros 65)
 e mais ~65 depois (biblioteca 45, corredores 20), gastas no **kobold da cela de Thyr**, a
 última loja antes do chefe (mesmo estoque). Cristal Oculto e Cristal Dourado não são vendidos.
+
+## Navegação entre salas
+
+Todas as salas têm setas no chão indicando as saídas (`scripts/exploracao/marcador_saida.gd`).
+Dá para voltar à sala anterior pela mesma porta por onde se entrou: trono ↔ corredor ↔ câmara
+dos cristais ↔ sala de resgate (depois da luta) e corredor estreito ↔ tesouros ↔ kobolds ↔
+corredor da biblioteca ↔ biblioteca (depois da luta) ↔ prisões ↔ cela de Thyr. Não há volta
+entre a sala de resgate e o corredor estreito (a tela "Fase 1.1 concluída" fica no meio) nem a
+partir da câmara principal (cena do chefe).
+
+`scripts/exploracao/navegacao.gd` guarda a sala de onde o grupo saiu; a sala nova põe o grupo
+junto da porta correspondente. Nas salas da `SalaBase`: `adicionar_volta(area, cena, chegada)`
+e o parâmetro `chegada` de `adicionar_saida`.
 
 ## Como testar
 

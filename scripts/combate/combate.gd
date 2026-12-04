@@ -558,7 +558,9 @@ func _finalizar(vitoria: bool) -> void:
 	for c in (monstros if vitoria else inimigos):
 		if c.vivo:
 			c.liberar_colapso_visual()
-			c.tocar("vitoria")
+			# Nas folhas dos mercenários (lacaio, arqueiro, líder) a linha "vitoria" é um
+			# desenho deles caídos; quando os inimigos vencem, ficam de pé na pose parada.
+			c.tocar("vitoria" if vitoria else "parado")
 	if autoteste:
 		var vidas := []
 		for m in monstros:

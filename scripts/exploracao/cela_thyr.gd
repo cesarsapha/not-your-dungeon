@@ -49,6 +49,8 @@ func _ready() -> void:
 		_atualizar_selo()
 	braseiro = Decoracao.criar(Decoracao.Tipo.BRASEIRO, POS_BRASEIRO, Vector2(56, 70), Progresso.tem("braseiro_aceso"))
 	mundo.add_child(braseiro)
+	# Colisão na base do braseiro (antes dava para atravessá-lo)
+	jogador.obstaculos.append(Rect2(POS_BRASEIRO + Vector2(-22, -18), Vector2(44, 20)))
 	var kobold := imagem(VENDEDOR, 92.0, POS_KOBOLD, true)
 	if kobold:
 		kobold.modulate = Color(0.9, 0.88, 0.88)
@@ -60,6 +62,8 @@ func _ready() -> void:
 		return "" if Progresso.tem("cela_aberta") else "Romper o selo mágico", _romper_selo, 60.0)
 	adicionar_interacao(POS_BRASEIRO + Vector2(0, 30), _texto_braseiro, _descansar, 80.0)
 
+	# Volta pelo arco oeste, para o corredor das prisões
+	adicionar_volta(Rect2(284, 572, 46, 26), "res://cenas/corredor_prisoes.tscn", Vector2(335, 520))
 	adicionar_saida(Rect2(978, 397, 48, 56), PROXIMA_CENA,
 		func() -> bool: return Progresso.na_equipe("Thyr"), "Não posso deixar o prisioneiro para trás.")
 	_atualizar_objetivo()
@@ -150,12 +154,12 @@ func _atualizar_selo() -> void:
 
 
 func _texto_braseiro() -> String:
-	if not Progresso.na_equipe("Thyr"):
-		return ""
+	if not Progresso.na_equipe("Thyr") or Progresso.tem("braseiro_usado"):
+		return ""     # o descanso só pode ser usado uma vez
 	return "Descansar no braseiro" if Progresso.tem("braseiro_aceso") else "Pedir a Thyr que acenda o braseiro"
 
 
-## Ponto de descanso (GDD): recupera completamente o MP (o HP já começa cheio a cada combate).
+## Ponto de descanso (GDD), uma única vez: recupera completamente o MP (o HP já começa cheio a cada combate).
 func _descansar() -> void:
 	if not Progresso.tem("braseiro_aceso"):
 		Progresso.marcar("braseiro_aceso")
@@ -163,6 +167,7 @@ func _descansar() -> void:
 		if thyr:
 			await thyr.encenar("interacao")
 		braseiro.definir(true)
+	Progresso.marcar("braseiro_usado")
 	Progresso.descansar()
 	Sons.tocar("descanso", 0.0, 0.0)
 	await mensagem("Descanso junto ao fogo: MP de toda a equipe restaurado.", 2.0)

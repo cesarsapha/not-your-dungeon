@@ -136,7 +136,7 @@ Combate por turnos, sem grade de movimentação. A ordem das ações considera a
 | Mago mercenário | 100 | 0 | 10 | 3 | 9 |
 | Lacaio | 45 (95 na Fase 1.5) | 0 | 18 (22 na Fase 1.5) | 4 | 8 |
 | Arqueiro | 35 (75 na Fase 1.5) | 0 | 21 (24 na Fase 1.5) | 2 | 10 |
-| Líder | 380 (só aparece na Fase 1.5) | 0 | 33 (41 em fúria) | 9 | 6 |
+| Líder | 345 (só aparece na Fase 1.5) | 0 | 33 (41 em fúria) | 9 | 6 |
 
 Os valores são provisórios e devem ser conferidos em `scripts/combate/banco_dados.gd`, fonte de referência para o balanceamento. O HP de Gordot inclui o bônus de 20% sobre sua vida base de 160.
 
@@ -147,7 +147,7 @@ Os valores são provisórios e devem ser conferidos em `scripts/combate/banco_da
 | Resgate (Spike contra dois lacaios) | 4 | Spike 50% |
 | Chefe, reservado para a Fase 1.5 (Spike e Gordot) | 4 | Spike 61%, Gordot 62% (pior caso 33%) |
 
-**Balanceamento da versão final (04/12):** o confronto final estava fácil (vencido em 4 rodadas com a equipe quase intacta). Mudanças: Colapso Magmático de ~100/65 para ~70/45 de dano; Investida Dupla de 0,8 para 0,65; Líder com 380 de vida, ataque 33 e fúria; lacaio e arqueiro do final mais resistentes e um pouco mais fortes; recompensa da biblioteca 40 → 45. Um kobold comerciante na cela de Thyr vende antes do chefe, para as moedas da biblioteca e das prisões terem uso. Medição com o bot (habilidades, magias e combos):
+**Balanceamento da versão final (04/12):** o confronto final estava fácil (vencido em 4 rodadas com a equipe quase intacta). Mudanças: Colapso Magmático de ~100/65 para ~70/45 de dano; Investida Dupla de 0,8 para 0,65; Líder com 380 de vida (depois do teste manual, 345), ataque 33 e fúria; lacaio e arqueiro do final mais resistentes e um pouco mais fortes; recompensa da biblioteca 40 → 45. Um kobold comerciante na cela de Thyr vende antes do chefe, para as moedas da biblioteca e das prisões terem uso. Medição com o bot (habilidades, magias e combos):
 
 | Combate | Rodadas | Vida final |
 |---|---|---|

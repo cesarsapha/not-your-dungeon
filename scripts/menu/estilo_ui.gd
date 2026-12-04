@@ -17,6 +17,8 @@ const PEDRA := Color(0.07, 0.065, 0.09)
 const PEDRA_CLARA := Color(0.13, 0.12, 0.16)
 const VIDA := Color(0.85, 0.27, 0.3)
 const MANA := Color(0.35, 0.65, 1.0)
+## Barra de SP (mesma cor do combate).
+const ESPECIAL := Color(0.95, 0.75, 0.3)
 
 ## Cor de cada tipo de item (etiquetas e bordas dos espaços).
 const CORES_TIPO := {

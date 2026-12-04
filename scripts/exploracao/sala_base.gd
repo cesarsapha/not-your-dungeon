@@ -38,19 +38,23 @@ var jogador: Jogador
 var seguidores := {}
 var hud: HudExploracao
 ## Setas das saídas (acendem com o jogador por perto).
-var marcadores_saida: Array[Node2D] = []
+var marcadores_saida: Array[MarcadorSaida] = []
+## Cena de onde o grupo veio (Navegacao): ao voltar de uma sala, ele aparece na porta dela.
+var _origem := ""
 var dialogo: CaixaDialogo
 var aviso: Label
 var cortina: ColorRect
 ## Cada interação: {pos, raio, texto (String ou Callable), acao (Callable), ligada (bool)}
 var interacoes: Array[Dictionary] = []
-## Cada saída: {area (Rect2 na tela), cena, pode (Callable), aviso}
+## Cada saída: {area (Rect2 na tela), cena, pode (Callable), aviso, chegada (Vector2)}
 var saidas: Array[Dictionary] = []
 ## Moedas no chão: {item, valor, marca}
 var moedas: Array[Dictionary] = []
 ## Contador de bloqueios (diálogo, mensagem, menu, transição).
 var _bloqueios := 0
 var saindo := false
+## Último texto mostrado no aviso (antes de o AvisoTexto tirar o prefixo de tecla).
+var _ultimo_aviso := ""
 ## Mostra o polígono caminhável e as saídas (para ajustar cenários novos).
 var mostrar_colisao := false
 var autoteste := false
@@ -64,6 +68,7 @@ func montar(id: String, area: PackedVector2Array, entrada: Vector2, em_tela := f
 	autoteste = "--autoteste" in OS.get_cmdline_user_args()
 	RenderingServer.set_default_clear_color(Color(0.04, 0.05, 0.07))
 	id_cenario = id
+	_origem = Navegacao.origem(get_tree())
 	Sons.tocar_musica(Cenarios.musica(id), 1.2)
 	Sons.tocar_ambiente(Cenarios.ambiente(id))
 	mostrar_colisao = mostrar_colisao or get_tree().has_meta("revisao_salas")
@@ -108,6 +113,8 @@ func montar(id: String, area: PackedVector2Array, entrada: Vector2, em_tela := f
 	camada.add_child(cortina)
 	create_tween().tween_property(cortina, "color:a", 0.0, 0.5)
 	queue_redraw()
+	# Depois que a sala registrar as saídas: se o grupo voltou de outra sala, vai para a porta dela
+	_posicionar_pela_origem.call_deferred()
 
 
 ## Gordot, Thyr... seguem em fila atrás do Spike (cada um segue o anterior).
@@ -208,11 +215,35 @@ func adicionar_interacao(pos: Vector2, texto: Variant, acao: Callable, raio := 7
 
 
 ## Saída da sala. pode: Callable que devolve bool (vazio = sempre liberada).
-func adicionar_saida(area: Rect2, cena: String, pode := Callable(), texto_bloqueio := "", marcador := true) -> void:
-	saidas.append({"area": area, "cena": cena, "pode": pode, "aviso": texto_bloqueio})
+## chegada: onde o grupo aparece quando VOLTA da cena de destino por esta mesma porta
+## (precisa ficar dentro da área caminhável e fora da área da saída).
+func adicionar_saida(area: Rect2, cena: String, pode := Callable(), texto_bloqueio := "", marcador := true, chegada := Vector2.INF) -> void:
+	saidas.append({"area": area, "cena": cena, "pode": pode, "aviso": texto_bloqueio, "chegada": chegada})
 	if marcador:
-		_marcador_saida(area)
+		marcadores_saida.append(MarcadorSaida.criar(self, area, jogador))
 	queue_redraw()
+
+
+## Saída de volta para a sala anterior (sempre liberada).
+func adicionar_volta(area: Rect2, cena: String, chegada: Vector2) -> void:
+	adicionar_saida(area, cena, Callable(), "", true, chegada)
+	saidas.back()["volta"] = true
+
+
+## Se o grupo veio de uma sala que tem porta aqui, coloca Spike e aliados junto dela.
+func _posicionar_pela_origem() -> void:
+	if _origem == "":
+		return
+	for s in saidas:
+		if s.cena != _origem or s.chegada == Vector2.INF:
+			continue
+		jogador.position = s.chegada
+		# Aliados logo atrás (o Spike fica na frente até o grupo andar)
+		var pos: Vector2 = s.chegada
+		for seg: Seguidor in seguidores.values():
+			pos += Vector2(0, -3)
+			seg.reposicionar(pos)
+		return
 
 
 ## Moeda no chão: é pega só de passar por cima. A marca evita pegar de novo ao voltar.
@@ -346,8 +377,13 @@ func mensagem(texto: String, duracao := 1.5) -> void:
 
 
 func _mostrar_aviso(texto: String) -> void:
-	if not aviso.visible or aviso.text != texto:
-		Sons.tocar("saida_bloqueada", -2.0, 0.05)
+	# O AvisoTexto tira o prefixo "[Z] " do texto, então a comparação usa o texto original
+	# guardado aqui. Antes o som tocava a cada quadro perto de itens (o "chiado").
+	# Avisos de interação ("[Z] ...") não tocam som; só mensagens e saídas bloqueadas.
+	if not aviso.visible or _ultimo_aviso != texto:
+		if not texto.begins_with("[Z]"):
+			Sons.tocar("saida_bloqueada", -2.0, 0.05)
+	_ultimo_aviso = texto
 	aviso.text = texto
 	aviso.position = jogador.position + Vector2(-260, -150)
 	aviso.show()
@@ -364,6 +400,7 @@ func ir_para(cena: String) -> void:
 	var t := create_tween()
 	t.tween_property(cortina, "color:a", 1.0, 0.45)
 	await t.finished
+	Navegacao.saindo_de(self)
 	get_tree().change_scene_to_file(cena)
 
 
@@ -378,10 +415,6 @@ func iniciar_combate(encontro: String, titulo: String) -> void:
 
 
 func _process(_delta: float) -> void:
-	if jogador != null:
-		for m in marcadores_saida:
-			var perto := jogador.position.distance_to(m.position) < 220.0
-			m.modulate.a = move_toward(m.modulate.a, 0.95 if perto else 0.3, _delta * 2.5)
 	if jogador == null or ocupado():
 		return
 	_pegar_moedas()
@@ -460,37 +493,6 @@ func abrir_menu_equipe() -> void:
 
 # ---------------------------------------------------------------- Visual auxiliar
 
-## Losango pulsante indicando uma saída.
-## Indicador de saída: duas setas suaves no chão apontando para fora da sala (no lugar do
-## antigo losango amarelo). Ficam quase apagadas e acendem quando o jogador se aproxima.
-func _marcador_saida(area: Rect2) -> void:
-	var centro := area.get_center()
-	var fora := centro - Vector2(640, 400)
-	var direcao := Vector2(signf(fora.x), 0) if absf(fora.x) / 640.0 > absf(fora.y) / 360.0 else Vector2(0, signf(fora.y))
-	if direcao == Vector2.ZERO:
-		direcao = Vector2.DOWN
-	var marcador := Node2D.new()
-	marcador.position = centro - direcao * 26.0
-	marcador.rotation = direcao.angle()
-	marcador.z_index = 1
-	add_child(marcador)
-	for i in 2:
-		var seta := Line2D.new()
-		seta.points = PackedVector2Array([Vector2(-7, -11), Vector2(4, 0), Vector2(-7, 11)])
-		seta.width = 4.0
-		seta.default_color = Color(EstiloUI.CRISTAL, 0.9 - i * 0.3)
-		seta.joint_mode = Line2D.LINE_JOINT_ROUND
-		seta.begin_cap_mode = Line2D.LINE_CAP_ROUND
-		seta.end_cap_mode = Line2D.LINE_CAP_ROUND
-		seta.position = Vector2(i * 14, 0)
-		marcador.add_child(seta)
-	marcador.modulate.a = 0.25
-	var t := create_tween().set_loops()
-	t.tween_property(marcador, "position", marcador.position + direcao * 10.0, 0.8).set_trans(Tween.TRANS_SINE)
-	t.tween_property(marcador, "position", marcador.position, 0.8).set_trans(Tween.TRANS_SINE)
-	marcadores_saida.append(marcador)
-
-
 func _draw() -> void:
 	if not mostrar_colisao or jogador == null:
 		return
@@ -536,6 +538,8 @@ func percorrer_automatico() -> void:
 		feitas += 1
 		await get_tree().process_frame
 	for s in saidas:
+		if s.get("volta", false):
+			continue     # o teste segue sempre em frente
 		if not s.pode.is_valid() or s.pode.call():
 			print("  saída -> ", s.cena)
 			jogador.position = s.area.get_center()

@@ -56,7 +56,9 @@ func _ready() -> void:
 	adicionar_interacao(Vector2(445, 390), _texto_estante, _examinar_estante, 70.0)
 
 	adicionar_saida(Rect2(956, 316, 62, 55), PROXIMA_CENA, _pergaminhos_recolhidos,
-		"Ainda há pergaminhos no chão.")
+		"Ainda há pergaminhos no chão.", true, Vector2(935, 395))
+	# Volta pela escada de baixo, para o corredor da biblioteca
+	adicionar_volta(Rect2(567, 652, 140, 23), "res://cenas/corredor_biblioteca.tscn", Vector2(640, 600))
 
 	if not vencida and not get_tree().has_meta("revisao_salas"):
 		await _emboscada()

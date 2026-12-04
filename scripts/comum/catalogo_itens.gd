@@ -89,6 +89,10 @@ const ITENS := {
 		"nome": "Picareta de Ferro", "tipo": "chave", "preco": 0,
 		"descricao": "Achada no corredor. Serve para minerar os cristais do Abismo.",
 	},
+	"chave_correntes": {
+		"nome": "Chave das Correntes", "tipo": "chave", "preco": 0,
+		"descricao": "Caiu do mercenário derrotado. Abre as correntes que prendem Gordot.",
+	},
 	# ---------------------------------------------------------------- Pergaminhos
 	"pergaminho_cristal": {
 		"nome": "Pergaminho: Estilhaço de Cristal", "tipo": "pergaminho", "preco": 0,

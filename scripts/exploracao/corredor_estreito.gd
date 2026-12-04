@@ -40,6 +40,10 @@ func saida_tela() -> Rect2:
 	return Rect2(1000, 231, 50, 50)
 
 
+func chegada_tela() -> Vector2:
+	return Vector2(960, 265)
+
+
 func _ready() -> void:
 	montar_corredor("corredor_estreito", PROXIMA_CENA)
 	for i in MOEDAS.size():

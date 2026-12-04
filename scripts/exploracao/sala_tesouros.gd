@@ -35,8 +35,9 @@ func _ready() -> void:
 		Rect2(858, 556, 74, 46),
 	])
 	# As colunas ficam na frente de quem passa por trás delas (pés acima da base)
-	adicionar_oclusor(Rect2(436, 300, 74, 222), 470)
-	adicionar_oclusor(Rect2(786, 300, 74, 222), 470)
+	# A base das colunas fica em y ~ 508 (antes era 470: quem passava logo atrás aparecia na frente)
+	adicionar_oclusor(Rect2(436, 300, 74, 210), 510)
+	adicionar_oclusor(Rect2(786, 300, 74, 210), 510)
 	for s: Seguidor in seguidores.values():
 		s.reposicionar(jogador.position + Vector2(-36, 18))
 
@@ -56,7 +57,9 @@ func _ready() -> void:
 		adicionar_moeda("tesouro_moeda_%d" % i, MOEDAS[i])
 
 	# Saída pela porta lateral esquerda, para a sala dos kobolds.
-	adicionar_saida(Rect2(298, 305, 45, 52), PROXIMA_CENA)
+	adicionar_saida(Rect2(298, 305, 45, 52), PROXIMA_CENA, Callable(), "", true, Vector2(355, 345))
+	# Volta pela escada de baixo, para o corredor estreito
+	adicionar_volta(Rect2(592, 630, 110, 22), "res://cenas/corredor_estreito.tscn", ENTRADA)
 	hud.objetivo("abrir os baús e seguir pela passagem à esquerda")
 
 	if not Progresso.tem("tesouros_visto"):

@@ -22,7 +22,7 @@ const SAIDA := Rect2(915, 285, 80, 50)
 ## Monta o corredor e liga a saída para a próxima cena.
 func montar_corredor(id: String, proxima_cena: String) -> void:
 	montar(id, area_tela(), entrada_tela(), true)
-	adicionar_saida(saida_tela(), proxima_cena)
+	adicionar_saida(saida_tela(), proxima_cena, Callable(), "", true, chegada_tela())
 	# Os aliados entram depois do Spike, pela escada
 	for s: Seguidor in seguidores.values():
 		var pos := jogador.position + Vector2(0, 25)
@@ -44,3 +44,8 @@ func entrada_tela() -> Vector2:
 
 func saida_tela() -> Rect2:
 	return SAIDA
+
+
+## Onde o grupo aparece ao voltar da próxima sala (junto da saída, do lado de dentro).
+func chegada_tela() -> Vector2:
+	return Vector2.INF

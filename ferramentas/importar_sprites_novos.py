@@ -38,11 +38,15 @@ def limpar(img):
     dist = np.abs(rgb - cor).sum(axis=2)
     perto = dist <= 30
     # Máscara binária com uma borda artificial: floodfill rápido pelo Pillow.
-    mascara = Image.fromarray(np.pad(np.where(perto, 255, 0).astype(np.uint8), 1, constant_values=255))
+    # .copy(): em algumas versões do Pillow, a imagem criada direto do array não aceita o
+    # floodfill (fica igual sem avisar) e nada era reconhecido como fundo externo.
+    mascara = Image.fromarray(np.pad(np.where(perto, 255, 0).astype(np.uint8), 1, constant_values=255)).copy()
     ImageDraw.floodfill(mascara, (0, 0), 128)
     externo = np.asarray(mascara)[1:-1, 1:-1] == 128
-    # Remove também vazios internos e variações próximas da cor do fundo.
-    a[:, :, 3] = np.where(externo | (dist <= 30), 0, 255)
+    # Só o fundo ligado às bordas vira transparente. Antes os pixels internos com cor
+    # parecida com o fundo também eram apagados, e o mago ficava com buracos na capa,
+    # nas pernas e no rosto (são tons escuros do próprio desenho).
+    a[:, :, 3] = np.where(externo, 0, 255)
     return Image.fromarray(a)
 
 

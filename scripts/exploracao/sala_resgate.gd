@@ -15,6 +15,8 @@ const DISTANCIA_GORDOT := 90.0
 # Fim da Fase 1.1 (GDD): depois de libertar o Gordot, os dois seguem para a próxima área.
 # A tela de conclusão da Fase 1.1 leva ao corredor estreito (Fase 1.2).
 const PROXIMA_CENA := "res://cenas/fase_concluida.tscn"
+# Depois da luta, dá para voltar pela escadaria esquerda até a câmara dos cristais.
+const SALA_ANTERIOR := "res://cenas/camara_cristais.tscn"
 const TRANSICAO = preload("res://scripts/exploracao/transicao_combate.gd")
 const VELOCIDADE_GORDOT := 185.0
 const DISTANCIA_SEGUIR := 78.0
@@ -55,6 +57,7 @@ var deslocamento: float
 # Posições utilizadas nos eventos da sala.
 var ponto_resgate: Vector2
 var ponto_saida: Vector2
+var area_volta: Rect2
 
 
 func _ready() -> void:
@@ -92,9 +95,10 @@ func _ready() -> void:
 
 	# Spike aparece na escadaria esquerda.
 	jogador.position = _coordenada(Vector2(245, 325))
-	# Após vencer, Spike retorna ao centro da área de combate.
+	var veio_da_camara := Navegacao.origem(get_tree()) == SALA_ANTERIOR
+	# Após vencer, Spike retorna ao centro da área de combate (ou ao pé da escada, se voltou da câmara).
 	if get_tree().get_meta("resgate_vencido", false):
-		jogador.position = _coordenada(Vector2(420, 480))
+		jogador.position = _coordenada(Vector2(255, 345) if veio_da_camara else Vector2(420, 480))
 	jogador.limites = Rect2(0, 0, 1280, 720)
 
 	_atualizar_colisoes()
@@ -108,9 +112,16 @@ func _ready() -> void:
 		_criar_gordot_preso()
 	else:
 		_criar_gordot_livre()
+		if veio_da_camara and is_instance_valid(apoio_gordot):
+			apoio_gordot.position = jogador.position + Vector2(0, -4)
+			rastro.clear()
 
 	# Saída pela escadaria direita.
 	ponto_saida = _coordenada(Vector2(1000, 305))
+	# Volta: topo da escadaria esquerda (a entrada fica logo abaixo).
+	area_volta = Rect2(_coordenada(Vector2(200, 258)), Vector2(82, 32) * escala)
+	MarcadorSaida.criar(self, Rect2(ponto_saida - Vector2(25, 25), Vector2(50, 50)), jogador, Vector2.RIGHT)
+	MarcadorSaida.criar(self, area_volta, jogador, Vector2.UP)
 
 	# A chave surge no chão somente após a vitória.
 	ponto_chave = _coordenada(Vector2(620, 560))
@@ -275,6 +286,13 @@ func _process(delta: float) -> void:
 
 	_seguir_spike(delta)
 
+	if area_volta.has_point(jogador.position):
+		jogador.bloqueado = true
+		Sons.tocar("transicao_sala", 0.0, 0.04)
+		Navegacao.saindo_de(self)
+		get_tree().change_scene_to_file(SALA_ANTERIOR)
+		return
+
 	if is_instance_valid(chave) and jogador.position.distance_to(ponto_chave) <= DISTANCIA_CHAVE:
 		_mostrar_aviso("[Z] Coletar chave")
 	elif not get_tree().get_meta("gordot_recrutado", false) and jogador.position.distance_to(ponto_resgate) <= DISTANCIA_GORDOT:
@@ -310,8 +328,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 
 	if is_instance_valid(chave) and jogador.position.distance_to(ponto_chave) <= DISTANCIA_CHAVE:
-		# Registra a chave como item de missão, sem inventário visual.
+		# Registra a chave como item de missão e a guarda na bolsa (menu [C] > Bolsa).
 		get_tree().set_meta("chave_coletada", true)
+		Progresso.adicionar_item("chave_correntes")
 		Sons.tocar("chave", 0.0, 0.0)
 		chave.coletar()      # anima a coleta e some sozinha
 		chave = null
@@ -349,6 +368,8 @@ func _criar_gordot_livre() -> void:
 # Liberta e recruta Gordot, removendo o obstáculo das correntes.
 func _libertar_gordot() -> void:
 	get_tree().set_meta("gordot_recrutado", true)
+	# A chave fica nas correntes abertas: sai da bolsa
+	Progresso.remover_item("chave_correntes")
 	Sons.tocar("cela_abrir", 0.0, 0.0)
 	# Gordot passa a fazer parte da equipe guardada no Progresso (combates das próximas fases)
 	Progresso.recrutar("Gordot")

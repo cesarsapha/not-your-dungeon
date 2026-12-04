@@ -35,8 +35,14 @@ func saida_tela() -> Rect2:
 	return Rect2(1040, 344, 30, 70)
 
 
+func chegada_tela() -> Vector2:
+	return Vector2(1010, 390)
+
+
 func _ready() -> void:
 	montar_corredor("corredor_prisoes", PROXIMA_CENA)
+	# Volta pelo arco oeste, para a biblioteca
+	adicionar_volta(Rect2(240, 350, 28, 60), "res://cenas/biblioteca.tscn", entrada_tela())
 	if not Cenarios.tem_definitivo("corredor_prisoes"):
 		for pos in [Vector2(560, 250), Vector2(640, 300), Vector2(1000, 330)]:
 			add_child(Decoracao.criar(Decoracao.Tipo.CORRENTES, pos, Vector2(26, 70)))
