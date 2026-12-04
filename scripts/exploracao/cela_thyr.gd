@@ -1,53 +1,55 @@
 extends SalaBase
 ## Fase 1.4, Tela 2 (GDD): cela de Thyr.
 ## Thyr, o golem de armadura vazia, está acorrentado numa cela com a chama quase apagada.
-## Puxar a alavanca abre a cela; falar com Thyr o recruta para a equipe.
+## Romper o selo abre a cela; falar com Thyr o recruta para a equipe.
 ## Depois disso Thyr acende o braseiro: ponto de descanso (MP de toda a equipe restaurado).
 ##
 ## Sprite: arte/personagens/monstros/thyr_sprites (linha "especial" = preso e enfraquecido,
 ## "interacao" = acendendo o braseiro, como na folha da equipe).
 ## Cenário definitivo esperado: arte/cenarios/masmorra_1/cela_thyr.png
-## Provisório: sala genérica tingida de vermelho + grade, alavanca e braseiro de decoracao.gd.
+## O selo está desenhado no cenário; o braseiro continua sendo um objeto separado.
 
 const PROXIMA_CENA := "res://cenas/sala_final.tscn"
 const FOLHA_THYR := "res://arte/personagens/monstros/thyr_sprites"
 
-# Chão da sala provisória (imagem 1200 x 896) com o recuo da cela no meio da parede do fundo.
+# Área caminhável com o selo fechado, em coordenadas da tela lógica.
 const AREA := [
-	Vector2(70, 330), Vector2(450, 330), Vector2(450, 490), Vector2(750, 490),
-	Vector2(750, 330), Vector2(1130, 330), Vector2(1130, 845), Vector2(70, 845),
+	Vector2(250, 410), Vector2(300, 392), Vector2(350, 375), Vector2(410, 375),
+	Vector2(470, 365), Vector2(520, 346), Vector2(560, 340), Vector2(720, 340),
+	Vector2(758, 350), Vector2(800, 376), Vector2(860, 387), Vector2(930, 395),
+	Vector2(977, 390), Vector2(1015, 411), Vector2(1019, 465), Vector2(987, 499),
+	Vector2(951, 537), Vector2(910, 554), Vector2(855, 557), Vector2(807, 562),
+	Vector2(758, 570), Vector2(705, 578), Vector2(650, 586), Vector2(600, 592),
+	Vector2(548, 582), Vector2(490, 575), Vector2(438, 559), Vector2(385, 535),
+	Vector2(349, 554), Vector2(327, 598), Vector2(286, 592), Vector2(282, 557),
+	Vector2(300, 523), Vector2(318, 490), Vector2(300, 453), Vector2(265, 444),
 ]
-const POS_THYR := Vector2(600, 440)
-const POS_ALAVANCA := Vector2(880, 300)
-const POS_BRASEIRO := Vector2(300, 470)
+const POS_THYR := Vector2(640, 299)
+const POS_SELO := Vector2(640, 352)
+const POS_BRASEIRO := Vector2(405, 455)
 
 var thyr_preso: AnimatedSprite2D
-var grade: Decoracao
-var alavanca: Decoracao
 var braseiro: Decoracao
 
 
 func _ready() -> void:
-	montar("cela_thyr", PackedVector2Array(AREA), Vector2(190, 360))
+	montar("cela_thyr", PackedVector2Array(AREA), Vector2(335, 520), true)
 	var aberta := Progresso.tem("cela_aberta")
 	var recrutado := Progresso.na_equipe("Thyr")
 
 	if not recrutado:
-		thyr_preso = pose(FOLHA_THYR, 118.0, p(POS_THYR.x, POS_THYR.y), "especial")
-	grade = Decoracao.criar(Decoracao.Tipo.GRADE, p(POS_THYR.x, POS_THYR.y + 40), Vector2(240 * escala, 170 * escala), aberta)
-	mundo.add_child(grade)
-	alavanca = Decoracao.criar(Decoracao.Tipo.ALAVANCA, p(POS_ALAVANCA.x, POS_ALAVANCA.y), Vector2.ZERO, aberta)
-	add_child(alavanca)
-	braseiro = Decoracao.criar(Decoracao.Tipo.BRASEIRO, p(POS_BRASEIRO.x, POS_BRASEIRO.y), Vector2(56, 70), Progresso.tem("braseiro_aceso"))
+		thyr_preso = pose(FOLHA_THYR, 118.0, POS_THYR, "especial")
+	if aberta:
+		_atualizar_selo()
+	braseiro = Decoracao.criar(Decoracao.Tipo.BRASEIRO, POS_BRASEIRO, Vector2(56, 70), Progresso.tem("braseiro_aceso"))
 	mundo.add_child(braseiro)
 
-	adicionar_interacao(p(600, 520), _texto_thyr, _falar_thyr, 95.0)
-	adicionar_interacao(p(POS_ALAVANCA.x, 350), func() -> String:
-		return "" if Progresso.tem("cela_aberta") else "Puxar a alavanca", _puxar_alavanca, 75.0)
-	adicionar_interacao(p(POS_BRASEIRO.x, POS_BRASEIRO.y + 30), _texto_braseiro, _descansar, 80.0)
+	adicionar_interacao(Vector2(640, 378), _texto_thyr, _falar_thyr, 95.0)
+	adicionar_interacao(POS_SELO, func() -> String:
+		return "" if Progresso.tem("cela_aberta") else "Romper o selo mágico", _romper_selo, 60.0)
+	adicionar_interacao(POS_BRASEIRO + Vector2(0, 30), _texto_braseiro, _descansar, 80.0)
 
-	var saida := p(1010, 340)
-	adicionar_saida(Rect2(saida - Vector2(45, 25), Vector2(90, 50)), PROXIMA_CENA,
+	adicionar_saida(Rect2(978, 397, 48, 56), PROXIMA_CENA,
 		func() -> bool: return Progresso.na_equipe("Thyr"), "Não posso deixar o prisioneiro para trás.")
 	_atualizar_objetivo()
 
@@ -57,7 +59,7 @@ func _ready() -> void:
 			["Thyr", "...Mais humanos? Venham, então. Minha chama ainda não se apagou."],
 			["Spike", "Não somos humanos. Sou Spike, do Abismo de Cristais. Este é Gordot."],
 			["Thyr", "Monstros... Sou Thyr. Os mercenários me acorrentaram e drenaram meu fogo para as tochas deles."],
-			["Gordot", "Tem uma alavanca ali na parede! Deve abrir a cela."],
+			["Gordot", "Esse selo mágico está prendendo Thyr. Precisamos rompê-lo."],
 		])
 
 
@@ -78,7 +80,7 @@ func _texto_thyr() -> String:
 
 func _falar_thyr() -> void:
 	if not Progresso.tem("cela_aberta"):
-		await falar([["Thyr", "As correntes estão presas à grade. Procure um mecanismo... rápido."]])
+		await falar([["Thyr", "Esse selo está drenando a minha chama. Desfaça a magia... rápido."]])
 		return
 	await falar([
 		["Thyr", "Livre... depois de tanto tempo."],
@@ -90,7 +92,7 @@ func _falar_thyr() -> void:
 	if thyr_preso:
 		thyr_preso.play("vitoria")
 		Sons.tocar("magia_fogo", 0.0, 0.0)
-		EfeitosCombate.explosao(self, p(POS_THYR.x, POS_THYR.y - 90), Color(1.0, 0.45, 0.7), 40, 200.0)
+		EfeitosCombate.explosao(self, POS_THYR - Vector2(0, 90), Color(1.0, 0.45, 0.7), 40, 200.0)
 		await get_tree().create_timer(0.9).timeout
 		var pos: Vector2 = (thyr_preso.get_parent() as Node2D).position
 		thyr_preso.get_parent().queue_free()
@@ -105,14 +107,34 @@ func _falar_thyr() -> void:
 	_atualizar_objetivo()
 
 
-func _puxar_alavanca() -> void:
+func _romper_selo() -> void:
 	Progresso.marcar("cela_aberta")
 	Sons.tocar("alavanca", 0.0, 0.0)
-	alavanca.definir(true)
 	await get_tree().create_timer(0.3).timeout
-	grade.definir(true)
-	await mensagem("A grade da cela se ergue!", 1.4)
+	_atualizar_selo()
+	await mensagem("O selo mágico se desfez!", 1.4)
 	_atualizar_objetivo()
+
+
+## Troca apenas a textura: o cenário liberado deve manter a mesma composição e dimensões.
+func _atualizar_selo() -> void:
+	var caminho := "res://arte/cenarios/masmorra_1/cela_thyr_liberada.png"
+	if ResourceLoader.exists(caminho):
+		var textura := load(caminho) as Texture2D
+		if textura and fundo_cenario:
+			fundo_cenario.texture = textura
+			var esc := 720.0 / textura.get_height()
+			fundo_cenario.scale = Vector2(esc, esc)
+			fundo_cenario.position = Vector2((1280.0 - textura.get_width() * esc) / 2.0, 0)
+	else:
+		push_warning("Cenário da cela liberada não encontrado: " + caminho)
+	# Permite entrar no recuo da cela depois de romper o selo.
+	var area_aberta := PackedVector2Array(AREA)
+	var idx := area_aberta.find(Vector2(560, 340))
+	area_aberta.insert(idx + 1, Vector2(560, 275))
+	area_aberta.insert(idx + 2, Vector2(720, 275))
+	jogador.area_caminhavel = area_aberta
+	queue_redraw()
 
 
 func _texto_braseiro() -> String:

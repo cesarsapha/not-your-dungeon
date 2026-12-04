@@ -66,7 +66,7 @@
     },
     "andar_frente": {
       "linha": 10,
-      "quadros": 3,
+      "quadros": 4,
       "fps": 6,
       "repete": true
     },
@@ -78,8 +78,8 @@
     },
     "andar_lado": {
       "linha": 12,
-      "quadros": 2,
-      "fps": 5,
+      "quadros": 4,
+      "fps": 6,
       "repete": true
     },
     "interacao": {
@@ -102,6 +102,24 @@
     },
     "retrato": {
       "linha": 16,
+      "quadros": 1,
+      "fps": 1,
+      "repete": false
+    },
+    "parado_frente": {
+      "linha": 17,
+      "quadros": 1,
+      "fps": 1,
+      "repete": false
+    },
+    "andar_costas": {
+      "linha": 18,
+      "quadros": 4,
+      "fps": 6,
+      "repete": true
+    },
+    "parado_lado": {
+      "linha": 19,
       "quadros": 1,
       "fps": 1,
       "repete": false

@@ -12,16 +12,15 @@ const VENDEDOR := "res://arte/personagens/npcs/vendedor.png"
 const VENDEDOR_OFERTA := "res://arte/personagens/npcs/vendedor_oferta.png"
 const ANIMAL := "res://arte/personagens/npcs/animal_de_carga.png"
 
-# Mesma área da câmara dos cristais (camara_cristais.gd), coordenadas da imagem 1200 x 896.
+# Área do cenário definitivo, coordenadas da tela lógica.
 const AREA := [
-	Vector2(265, 270), Vector2(365, 270), Vector2(420, 325), Vector2(475, 325),
-	Vector2(475, 410), Vector2(485, 515), Vector2(590, 550), Vector2(700, 525),
-	Vector2(785, 475), Vector2(920, 435), Vector2(950, 365), Vector2(1015, 290),
-	Vector2(1080, 330), Vector2(1050, 420), Vector2(1080, 490), Vector2(1090, 570),
-	Vector2(1050, 675), Vector2(1010, 745), Vector2(925, 760), Vector2(895, 695),
-	Vector2(785, 710), Vector2(705, 690), Vector2(570, 700), Vector2(435, 710),
-	Vector2(310, 665), Vector2(220, 610), Vector2(180, 490), Vector2(250, 460),
-	Vector2(275, 380),
+	Vector2(350, 270), Vector2(420, 270), Vector2(465, 303), Vector2(520, 320),
+	Vector2(565, 340), Vector2(640, 366), Vector2(730, 374), Vector2(800, 381),
+	Vector2(865, 375), Vector2(900, 399), Vector2(940, 450), Vector2(1005, 476),
+	Vector2(1040, 490), Vector2(1035, 542), Vector2(980, 583), Vector2(895, 592),
+	Vector2(850, 546), Vector2(790, 546), Vector2(700, 570), Vector2(625, 565),
+	Vector2(540, 556), Vector2(455, 541), Vector2(390, 519), Vector2(335, 493),
+	Vector2(320, 445), Vector2(355, 400), Vector2(365, 356), Vector2(350, 318),
 ]
 
 var vendedor: Sprite2D
@@ -29,22 +28,29 @@ var animal: Sprite2D
 
 
 func _ready() -> void:
-	montar("sala_comerciantes", PackedVector2Array(AREA), Vector2(320, 330))
+	montar("sala_comerciantes", PackedVector2Array(AREA), Vector2(390, 310), true)
 
-	vendedor = imagem(VENDEDOR, 135.0, p(700, 640))
-	animal = imagem(ANIMAL, 120.0, p(880, 655))
+	# Vendedor junto à bancada e animal acomodado sobre o tapete.
+	vendedor = imagem(VENDEDOR, 105.0, Vector2(746, 390))
+	if vendedor:
+		vendedor.modulate = Color(0.92, 0.91, 0.90)
+		# Bloqueia apenas a base do vendedor; deixa a frente livre para conversar.
+		jogador.obstaculos.append(Rect2(714, 366, 64, 34))
+	animal = imagem(ANIMAL, 100.0, Vector2(430, 450))
 	if animal:
+		animal.modulate = Color(0.94, 0.93, 0.92)
+		# A bagagem nao ocupa o chao inteiro: colisao na base do animal.
+		jogador.obstaculos.append(Rect2(377, 422, 106, 38))
 		# Respiração do animal de carga (a folha "andar" fica para quando ele se mover)
 		var t := create_tween().set_loops()
 		t.tween_property(animal, "scale:y", animal.scale.y * 1.03, 1.1)
 		t.tween_property(animal, "scale:y", animal.scale.y, 1.1)
 
-	adicionar_interacao(p(700, 660), "Falar com os kobolds", _falar_vendedor, 95.0)
-	adicionar_interacao(p(880, 670), func() -> String:
+	adicionar_interacao(Vector2(746, 425), "Falar com os kobolds", _falar_vendedor, 95.0)
+	adicionar_interacao(Vector2(430, 475), func() -> String:
 		return "Afagar o animal de carga", _afagar_animal, 80.0)
 
-	var saida := p(1045, 335)
-	adicionar_saida(Rect2(saida - Vector2(40, 30), Vector2(80, 60)), PROXIMA_CENA)
+	adicionar_saida(Rect2(988, 475, 48, 50), PROXIMA_CENA)
 	hud.objetivo("negociar com os kobolds e seguir para a biblioteca")
 
 	if not Progresso.tem("comerciantes_visto"):

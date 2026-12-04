@@ -1,4 +1,3 @@
-
 extends Node2D
 ## Sala de resgate — quarta tela da primeira fase.
 ## Spike encontra Gordot aprisionado pelos mercenários.
@@ -18,7 +17,6 @@ const DISTANCIA_GORDOT := 90.0
 const PROXIMA_CENA := "res://cenas/fase_concluida.tscn"
 const TRANSICAO = preload("res://scripts/exploracao/transicao_combate.gd")
 const VELOCIDADE_GORDOT := 185.0
-const PASSO_RASTRO := 12.0
 const DISTANCIA_SEGUIR := 78.0
 
 # Falas provisórias: a equipe pode editar o texto sem mudar a lógica.
@@ -43,6 +41,7 @@ var mensagem_temporaria := false
 var apoio_gordot: Node2D
 var rastro: Array[Vector2] = []
 var ultima_animacao_gordot := "andar_frente"
+var _tempo_passos_gordot := 0.0
 
 # Interface de diálogo, seguindo o estilo da sala do trono.
 var caixa_dialogo: Panel
@@ -230,7 +229,7 @@ func _iniciar_combate() -> void:
 
 	# Mostra os invasores durante a introdução, antes da troca de cena.
 	TRANSICAO.criar_pose(self, "res://arte/inimigos/mercenario_sprites", 100.0, _coordenada(Vector2(580, 465)), true)
-	TRANSICAO.criar_pose(self, "res://arte/inimigos/mercenario_sprites", 100.0, _coordenada(Vector2(850, 470)), true)
+	TRANSICAO.criar_pose(self, "res://arte/inimigos/mercenario_arqueiro_sprites", 100.0, _coordenada(Vector2(850, 470)), true)
 	await TRANSICAO.executar(self, "EMBOSCADA!")
 	get_tree().change_scene_to_file("res://cenas/combate.tscn")
 
@@ -266,6 +265,9 @@ func _mostrar_aviso(texto: String) -> void:
 # Atualiza os avisos conforme o progresso e a posição de Spike.
 func _process(delta: float) -> void:
 	if jogador == null or jogador.bloqueado or mensagem_temporaria:
+		if is_instance_valid(gordot_livre):
+			_tempo_passos_gordot = 0.0
+			Seguidor.animar_caminhada(gordot_livre, Vector2.ZERO, ultima_animacao_gordot, 0.0)
 		return
 	if not get_tree().get_meta("resgate_vencido", false):
 		return
@@ -440,40 +442,11 @@ func _proxima_fala() -> void:
 func _seguir_spike(delta: float) -> void:
 	if not is_instance_valid(apoio_gordot) or not is_instance_valid(gordot_livre):
 		return
-	if rastro.is_empty():
-		rastro.append(jogador.position)
-	if rastro.back().distance_to(jogador.position) >= PASSO_RASTRO:
-		rastro.append(jogador.position)
-
-	# Conserva uma distância aproximada entre os personagens.
-	var distancia_rastro := 0.0
-	for i in range(1, rastro.size()):
-		distancia_rastro += rastro[i - 1].distance_to(rastro[i])
-	if distancia_rastro < DISTANCIA_SEGUIR:
-		FolhaSprites.posar(gordot_livre, ultima_animacao_gordot, 0)
-		return
-
-	var alvo: Vector2 = rastro[0]
 	var anterior := apoio_gordot.position
-	apoio_gordot.position = anterior.move_toward(alvo, VELOCIDADE_GORDOT * delta)
+	apoio_gordot.position = Seguidor.avancar_rastro(anterior, rastro, jogador.position, DISTANCIA_SEGUIR, VELOCIDADE_GORDOT * delta)
 	var movimento := apoio_gordot.position - anterior
-	if apoio_gordot.position.distance_to(alvo) < 0.5 and rastro.size() > 1:
-		rastro.pop_front()
-
-	# Reaproveita as animações existentes da folha de exploração de Gordot.
-	if movimento.length_squared() < 0.01:
-		FolhaSprites.posar(gordot_livre, ultima_animacao_gordot, 0)
-		return
-	if absf(movimento.x) >= absf(movimento.y):
-		ultima_animacao_gordot = "andar_lado"
-		FolhaSprites.virar(gordot_livre, movimento.x < 0)
-	elif movimento.y > 0:
-		ultima_animacao_gordot = "andar_frente"
-		FolhaSprites.virar(gordot_livre, false)
+	if movimento.length_squared() < 0.000001:
+		_tempo_passos_gordot = 0.0
 	else:
-		ultima_animacao_gordot = "costas"
-		FolhaSprites.virar(gordot_livre, false)
-		FolhaSprites.posar(gordot_livre, "costas")
-		return
-	if gordot_livre.animation != ultima_animacao_gordot or not gordot_livre.is_playing():
-		gordot_livre.play(ultima_animacao_gordot)
+		_tempo_passos_gordot += delta
+	ultima_animacao_gordot = Seguidor.animar_caminhada(gordot_livre, movimento, ultima_animacao_gordot, _tempo_passos_gordot)

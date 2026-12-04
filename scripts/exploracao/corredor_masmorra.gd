@@ -25,7 +25,12 @@ func montar_corredor(id: String, proxima_cena: String) -> void:
 	adicionar_saida(saida_tela(), proxima_cena)
 	# Os aliados entram depois do Spike, pela escada
 	for s: Seguidor in seguidores.values():
-		s.reposicionar(jogador.position + Vector2(0, -30))
+		var pos := jogador.position + Vector2(0, 25)
+		if not Geometry2D.is_point_in_polygon(pos, jogador.area_caminhavel):
+			pos = jogador.position + Vector2(0, -25)
+		if not Geometry2D.is_point_in_polygon(pos, jogador.area_caminhavel):
+			pos = jogador.position
+		s.reposicionar(pos)
 
 
 ## Sobrescreva estas três funções na sala quando o cenário definitivo for diferente.

@@ -83,6 +83,9 @@ static func mercenario_lacaio(numero: int) -> DadosUnidade:
 	d.animacoes = "res://arte/inimigos/mercenario_sprites"
 	d.tamanho = Vector2(150, 140)
 	d.espelhar = true
+	var pesado := _habilidade("Golpe Pesado", 0, 1.25, "Um golpe de espada mais forte.")
+	pesado.som = "ataque_espada"
+	d.habilidades.assign([pesado])
 	return d
 
 static func mercenario_arqueiro() -> DadosUnidade:
@@ -90,6 +93,10 @@ static func mercenario_arqueiro() -> DadosUnidade:
 	d.textura = _textura("res://arte/inimigos/mercenario_arqueiro.png")
 	d.animacoes = "res://arte/inimigos/mercenario_arqueiro_sprites"
 	d.espelhar = true
+	# Não há som exclusivo de besta; usa o som de ataque existente.
+	var perfurante := _habilidade("Disparo Perfurante", 0, 1.3, "Disparo de besta reforçado.")
+	perfurante.som = "ataque_espada"
+	d.habilidades.assign([perfurante])
 	return d
 
 ## Fase 1.3: mago mercenário saqueando a biblioteca. Frágil, mas com magias.
@@ -185,16 +192,7 @@ static func combos() -> Array[Combo]:
 	c.segundo_unidade = "Gordot"
 	c.segundo_habilidade = "Impacto Colossal"
 	c.multiplicador = 0.8
-	# Combo elemental com o Thyr (GDD: Onda Infernal "permite combinações elementais").
-	# Investida Esmeralda do Spike seguida da Onda Infernal do Thyr na mesma rodada.
-	var inferno := Combo.new()
-	inferno.nome = "Inferno Esmeralda"
-	inferno.primeiro_unidade = "Spike"
-	inferno.primeiro_habilidade = "Investida Esmeralda"
-	inferno.segundo_unidade = "Thyr"
-	inferno.segundo_habilidade = "Onda Infernal"
-	inferno.multiplicador = 0.7
-	var lista: Array[Combo] = [c, inferno]
+	var lista: Array[Combo] = [c]
 	return lista
 
 

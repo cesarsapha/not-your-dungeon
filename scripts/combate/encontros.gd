@@ -24,8 +24,8 @@ const POS_FINAL := [Vector2(970, 345), Vector2(755, 430), Vector2(1000, 485)]
 static func dados(id: String) -> Dictionary:
 	match id:
 		"resgate":
-			# GDD, Fase 1.1 Tela 4: primeiro combate contra dois mercenários básicos
-			var inimigos: Array[DadosUnidade] = [BancoDados.mercenario_lacaio(1), BancoDados.mercenario_lacaio(2)]
+			# GDD, Fase 1.1 Tela 4: primeiro combate contra um lacaio e um arqueiro
+			var inimigos: Array[DadosUnidade] = [BancoDados.mercenario_lacaio(1), BancoDados.mercenario_arqueiro()]
 			return {
 				"inimigos": inimigos, "posicoes": POS_PADRAO, "cenario": "sala_resgate",
 				"inicio": "Os mercenários impedem o resgate de Gordot!",

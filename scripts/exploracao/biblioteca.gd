@@ -13,9 +13,21 @@ const PROXIMA_CENA := "res://cenas/corredor_prisoes.tscn"
 const FOLHA_MAGO := "res://arte/inimigos/mercenario_sprites"
 const TINTA_MAGO := Color(0.72, 0.55, 1.0)
 
-# Chão da sala provisória (imagem 1200 x 896)
-const AREA := [Vector2(70, 330), Vector2(1130, 330), Vector2(1130, 845), Vector2(70, 845)]
-const POS_MAGOS := [Vector2(560, 560), Vector2(720, 470), Vector2(780, 650)]
+# Chão do cenário definitivo (tela lógica 1280 x 720).
+const AREA := [
+	Vector2(520, 288), Vector2(560, 273), Vector2(630, 270), Vector2(685, 292),
+	Vector2(735, 310), Vector2(788, 340), Vector2(866, 354), Vector2(910, 326),
+	Vector2(970, 307), Vector2(1010, 332), Vector2(1015, 376), Vector2(979, 408),
+	Vector2(947, 452), Vector2(920, 473), Vector2(865, 472), Vector2(815, 494),
+	Vector2(792, 523), Vector2(765, 547), Vector2(748, 595), Vector2(710, 605),
+	Vector2(708, 675), Vector2(565, 675), Vector2(565, 607), Vector2(530, 590),
+	Vector2(505, 548), Vector2(473, 515), Vector2(435, 489), Vector2(377, 470),
+	Vector2(315, 447), Vector2(315, 425), Vector2(377, 424), Vector2(430, 395),
+	Vector2(461, 356), Vector2(490, 330),
+]
+const POS_MAGOS := [
+	Vector2(570, 390), Vector2(710, 350), Vector2(805, 455),
+]
 const PERGAMINHOS := ["pergaminho_cristal", "pergaminho_cura", "pergaminho_arcano"]
 const CLIQUES_ESTANTE := 5
 
@@ -24,28 +36,29 @@ var estante_secreta := 0
 
 func _ready() -> void:
 	var vencida := Progresso.tem("biblioteca_vencida")
-	montar("biblioteca", PackedVector2Array(AREA), Vector2(640, 600) if vencida else Vector2(190, 360))
+	montar("biblioteca", PackedVector2Array(AREA), Vector2(640, 555) if vencida else Vector2(640, 626), true)
 	_decorar()
 
 	if vencida:
 		for i in PERGAMINHOS.size():
-			adicionar_item_chao("biblioteca_" + PERGAMINHOS[i], PERGAMINHOS[i], p(POS_MAGOS[i].x, POS_MAGOS[i].y), 26.0)
+			adicionar_item_chao("biblioteca_" + PERGAMINHOS[i], PERGAMINHOS[i], POS_MAGOS[i], 26.0)
 		hud.objetivo("recolher os pergaminhos e seguir para as prisões")
 	else:
 		for pos: Vector2 in POS_MAGOS:
-			var mago := pose(FOLHA_MAGO, 100.0, p(pos.x, pos.y), "parado", true)
-			if mago:
+			var definitiva := ResourceLoader.exists("res://arte/inimigos/mercenario_mago_sprites.png")
+			var folha := "res://arte/inimigos/mercenario_mago_sprites" if definitiva else FOLHA_MAGO
+			var mago := pose(folha, 100.0, pos, "parado", true)
+			if mago and not definitiva:
 				mago.self_modulate = TINTA_MAGO
 		hud.objetivo("deter os magos mercenários")
 
 	# Elemento extra (GDD): estante que esconde um cristal
-	adicionar_interacao(p(340, 345), _texto_estante, _examinar_estante, 70.0)
+	adicionar_interacao(Vector2(445, 390), _texto_estante, _examinar_estante, 70.0)
 
-	var saida := p(1010, 340)
-	adicionar_saida(Rect2(saida - Vector2(45, 25), Vector2(90, 50)), PROXIMA_CENA, _pergaminhos_recolhidos,
+	adicionar_saida(Rect2(956, 316, 62, 55), PROXIMA_CENA, _pergaminhos_recolhidos,
 		"Ainda há pergaminhos no chão.")
 
-	if not vencida:
+	if not vencida and not get_tree().has_meta("revisao_salas"):
 		await _emboscada()
 
 

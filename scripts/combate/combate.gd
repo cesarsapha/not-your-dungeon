@@ -46,6 +46,8 @@ var rodada := 0
 # O encontro é informado pela exploração através dos metadados da SceneTree.
 # Sem informação, mantém o combate final como teste independente.
 var encontro := "final"
+## Permite abrir encontros específicos com F6 sem percorrer a masmorra.
+@export var encontro_teste := "final"
 var dados_encontro := {}
 ## Verdadeiro quando o combate foi aberto pela exploração (usa a equipe do Progresso).
 var veio_da_exploracao := false
@@ -53,6 +55,10 @@ var batalha_chefe := true
 var vitoria_obtida := false
 var fim := false
 var autoteste := false
+## Habilidade de uso único, disponível após a Investida Dupla no encontro final.
+var colapso_desbloqueado := false
+var colapso_carregando := false
+var colapso_usado := false
 
 var lbl_status: Label
 var lbl_menu: Label
@@ -67,7 +73,7 @@ func _ready() -> void:
 	if autoteste and not "--lento" in OS.get_cmdline_user_args():
 		Engine.time_scale = 20.0
 	veio_da_exploracao = get_tree().has_meta("encontro")
-	encontro = str(get_tree().get_meta("encontro", "final"))
+	encontro = str(get_tree().get_meta("encontro", encontro_teste))
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--encontro="):
 			encontro = arg.get_slice("=", 1)
@@ -128,6 +134,9 @@ func _turno_jogador(c: Combatente) -> void:
 	lbl_turno.text = "Vez de: %s" % c.dados.nome.to_upper()
 	_atualizar_dica_combo()
 	_atualizar_status()
+	if c.dados.nome == "Thyr" and colapso_carregando:
+		await _liberar_colapso(c)
+		return
 	var acao: Dictionary
 	if autoteste:
 		acao = _acao_automatica(c)
@@ -157,15 +166,26 @@ func _turno_inimigo(c: Combatente) -> void:
 		var m: Magia = magias_possiveis.pick_random()
 		await _lancar_magia(c, m, alvo)
 		return
-	if not c.dados.habilidades.is_empty() and randf() < 0.35:
+	# No resgate, preserva a dificuldade inicial: especiais só após a primeira rodada.
+	var chance_especial := 0.20 if encontro == "resgate" else 0.35
+	if not c.dados.habilidades.is_empty() and (encontro != "resgate" or rodada > 1) and randf() < chance_especial:
 		var h: Habilidade = c.dados.habilidades[0]
-		await _golpe(c, alvo, h.multiplicador, h.nome, "ataque", h.som, h.som_impacto)
+		await _golpe(c, alvo, h.multiplicador, h.nome, h.animacao, h.som, h.som_impacto)
 	else:
 		await _golpe(c, alvo, 1.0, "Ataque", "ataque", c.dados.som_ataque)
 
 
 func _executar(c: Combatente, acao: Dictionary) -> void:
 	match acao.tipo:
+		"colapso":
+			if _pode_colapso(c):
+				colapso_usado = true
+				colapso_carregando = true
+				Sons.tocar("magia_fogo")
+				lbl_combo.text = "COLAPSO MAGMÁTICO"
+				await c.carregar_colapso()
+				await _mensagem("Thyr concentra energia. O Colapso será liberado no próximo turno!", 1.0)
+				lbl_combo.text = ""
 		"atacar":
 			await _golpe(c, acao.alvo, 1.0, "Ataque", "ataque", c.dados.som_ataque)
 		"defender":
@@ -230,12 +250,33 @@ func _executar(c: Combatente, acao: Dictionary) -> void:
 
 
 func _golpe(atacante: Combatente, alvo: Combatente, multiplicador: float, nome_golpe: String, animacao := "ataque", som := "", som_impacto := "impacto") -> void:
-	Sons.tocar(som)
-	await atacante.animar_ataque(alvo.position, animacao)
+	var origem_corpo := atacante.position
+	var camada_original := atacante.z_index
+	var corpo_a_corpo := false
+	if not atacante.dados.eh_monstro and atacante.dados.nome == "Arqueiro":
+		# Dispara sem sair da posição; o dano só acontece depois do voo da flecha.
+		var origem_global: Vector2 = await atacante.preparar_disparo(animacao)
+		var origem := to_local(origem_global)
+		Sons.tocar(som)
+		atacante.terminar_disparo(animacao)
+		await EfeitosCombate.flecha(self, origem, alvo.position + Vector2(0, -alvo.dados.tamanho.y * alvo.scale.y * 0.55), animacao == "habilidade")
+	elif not atacante.dados.eh_monstro and atacante.dados.nome.begins_with("Mago "):
+		# Ataque básico do mago também é à distância, mas continua causando
+		# dano físico calculado exatamente como antes (não gasta MP).
+		Sons.tocar("magia_arcana")
+		await atacante.tocar("magia")
+		await EfeitosCombate.projetil_mago(self, atacante.position + Vector2(-42, -80), alvo.position + Vector2(0, -60), Color(0.7, 0.5, 1.0), 0.5)
+	else:
+		corpo_a_corpo = true
+		await atacante.aproximar_ataque(alvo)
+		Sons.tocar(som)
+		await atacante.animar_ataque(animacao)
 	var dano := alvo.receber_dano(_calcular_dano(atacante.dados.ataque * multiplicador, alvo))
 	_som_dano(alvo, som_impacto)
 	_numero_flutuante(alvo, str(dano), Color.ORANGE)
 	_atualizar_status()
+	if corpo_a_corpo:
+		await atacante.retornar_ataque(origem_corpo, camada_original, animacao)
 	await _mensagem("%s usa %s em %s: %d de dano!" % [atacante.dados.nome, nome_golpe, alvo.dados.nome, dano])
 	if not alvo.vivo:
 		await _mensagem("%s foi derrotado!" % alvo.dados.nome, 0.8)
@@ -291,7 +332,11 @@ func _lancar_magia(c: Combatente, m: Magia, alvo: Combatente) -> void:
 	var origem := c.position + Vector2(0, -70)
 	var derrotados: Array[Combatente] = []
 	for a in lista:
-		await EfeitosCombate.projetil(self, origem, a.position + Vector2(0, -60), m.cor, 0.25 if lista.size() > 1 else 0.35)
+		if not c.dados.eh_monstro and m.nome == "Raio Arcano":
+			await EfeitosCombate.projetil_mago(self, c.position + Vector2(-42, -80), a.position + Vector2(0, -60), m.cor, 0.5)
+		else:
+			# Chuva de Faíscas mantém as partículas douradas; o sprite novo é violeta.
+			await EfeitosCombate.projetil(self, origem, a.position + Vector2(0, -60), m.cor, 0.25 if lista.size() > 1 else 0.35)
 		var poder := m.base + c.dados.poder_magico * m.multiplicador
 		var dano := a.receber_dano(_calcular_dano_magico(poder, a))
 		_som_dano(a, m.som_impacto)
@@ -351,18 +396,92 @@ func _checar_combo(c: Combatente, h: Habilidade) -> void:
 		await _mensagem("%s e %s unem forças!" % [parceiro.dados.nome, c.dados.nome], 0.55)
 		var poder := (c.dados.ataque + parceiro.dados.ataque) * combo.multiplicador
 		var atingidos := _vivos(inimigos)
+		var efeito_duplo := false
+		if combo.nome == "Investida Dupla":
+			# Um único efeito abrange o grupo inteiro, em vez de uma explosão por alvo.
+			var esquerda := atingidos[0].position.x
+			var direita := esquerda
+			var base_y := atingidos[0].position.y
+			for alvo in atingidos:
+				esquerda = minf(esquerda, alvo.position.x)
+				direita = maxf(direita, alvo.position.x)
+				base_y = maxf(base_y, alvo.position.y)
+			var centro := Vector2((esquerda + direita) * 0.5, base_y + 10.0)
+			var efeito := EfeitosCombate.iniciar_sprite(self, EfeitosCombate.FOLHA_INVESTIDA, "efeito", centro, 255.0, 4.0 / 0.8)
+			if efeito != null:
+				efeito_duplo = true
+				# O terceiro quadro é a explosão principal, agora em 0,8 s de animação.
+				await get_tree().create_timer(2.0 / efeito.sprite_frames.get_animation_speed("efeito")).timeout
+				EfeitosCombate.clarao(self, Color(0.65, 1.0, 0.55), 0.16)
 		for alvo in atingidos:
 			var dano := alvo.receber_dano(_calcular_dano(poder, alvo))
 			_numero_flutuante(alvo, str(dano), Color.VIOLET)
-			EfeitosCombate.explosao(self, alvo.position + Vector2(0, -60), Color(0.8, 0.5, 1.0))
+			if not efeito_duplo:
+				EfeitosCombate.explosao(self, alvo.position + Vector2(0, -60), Color(0.8, 0.5, 1.0))
 			if not alvo.vivo:
 				Sons.tocar("derrotado")
 		_atualizar_status()
-		await _mensagem("O combo atinge todos os inimigos!", 1.2)
+		await _mensagem("O combo atinge todos os inimigos!", 0.7)
+		if combo.nome == "Investida Dupla" and encontro == "final" and not colapso_desbloqueado and not _vivos(inimigos).is_empty() and _buscar_monstro("Thyr") != null:
+			colapso_desbloqueado = true
+			await _mensagem("A Investida Dupla desestabilizou os inimigos! Colapso Magmático liberado para Thyr.", 1.2)
 		for alvo in atingidos:
 			if not alvo.vivo:
 				await _mensagem("%s foi derrotado!" % alvo.dados.nome, 0.6)
 		lbl_combo.text = ""
+
+
+## Colapso é uma opção extra, não entra nas habilidades persistentes do personagem.
+func _pode_colapso(c: Combatente) -> bool:
+	return encontro == "final" and c.dados.nome == "Thyr" and c.vivo and colapso_desbloqueado and not colapso_usado
+
+
+func _liberar_colapso(c: Combatente) -> void:
+	colapso_carregando = false
+	c.liberar_colapso_visual()
+	lbl_combo.text = "COLAPSO MAGMÁTICO!"
+	lbl_mensagem.text = "Thyr libera toda a energia acumulada!"
+	Sons.tocar("onda_infernal")
+	await c.tocar("habilidade")
+	var atingidos := _vivos(inimigos)
+	var centro := Vector2.ZERO
+	var base_y := 0.0
+	for alvo in atingidos:
+		centro += alvo.position
+		base_y = maxf(base_y, alvo.position.y)
+	centro /= float(atingidos.size())
+	centro.y = base_y + 10.0
+	var efeito := FolhaSprites.criar("res://arte/efeitos/colapso_magmatico_sprites", 330.0)
+	var duracoes := [0.35, 0.60, 0.20, 0.50, 0.45, 0.40]
+	if efeito != null:
+		efeito.position += centro
+		efeito.z_index = 20
+		efeito.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		add_child(efeito)
+	# A explosão e o dano ocorrem no quarto quadro (índice 3).
+	for i in duracoes.size():
+		if efeito != null:
+			FolhaSprites.posar(efeito, "efeito", i)
+		if i == 3:
+			Sons.tocar("impacto_forte")
+			EfeitosCombate.clarao(self, Color(1.0, 0.55, 0.3), 0.26)
+			for alvo in atingidos:
+				# Poder inicial a balancear: cerca de 100 no chefe e 65 nos demais.
+				var poder := 35.0 + c.dados.poder_magico * 3.0 if alvo.dados.nome == "Líder" else 20.0 + c.dados.poder_magico * 2.0
+				var dano := alvo.receber_dano(_calcular_dano_magico(poder, alvo))
+				_som_dano(alvo, "impacto_forte")
+				_numero_flutuante(alvo, str(dano), Color(1.0, 0.5, 0.2))
+				if efeito == null:
+					EfeitosCombate.explosao(self, alvo.position + Vector2(0, -55), Color(1.0, 0.4, 0.3))
+			_atualizar_status()
+		await get_tree().create_timer(duracoes[i]).timeout
+	if efeito != null:
+		efeito.queue_free()
+	await _mensagem("O Colapso Magmático atingiu todos os inimigos!", 0.9)
+	for alvo in atingidos:
+		if not alvo.vivo:
+			await _mensagem("%s foi derrotado!" % alvo.dados.nome, 0.6)
+	lbl_combo.text = ""
 
 
 ## Dano por turno de veneno e de queimadura.
@@ -411,6 +530,7 @@ func _finalizar(vitoria: bool) -> void:
 	Sons.tocar("vitoria" if vitoria else "derrota", 0.0, 0.0)
 	for c in (monstros if vitoria else inimigos):
 		if c.vivo:
+			c.liberar_colapso_visual()
 			c.tocar("vitoria")
 	if autoteste:
 		var vidas := []
@@ -472,6 +592,9 @@ func _desenhar_menu() -> void:
 func _atualizar_info() -> void:
 	match estado:
 		Estado.MENU_ESPECIAL:
+			if indice >= atual.dados.habilidades.size():
+				lbl_info.text = "Colapso Magmático (uso único)\nCarrega agora e libera no próximo turno de Thyr, sem custo de SP."
+				return
 			var h: Habilidade = atual.dados.habilidades[indice]
 			lbl_info.text = "%s  (%d SP)\n%s" % [h.nome, h.custo_sp, h.descricao]
 			return
@@ -496,6 +619,11 @@ func _atualizar_info() -> void:
 func _confirmar_menu() -> void:
 	match estado:
 		Estado.MENU_ESPECIAL:
+			if indice >= atual.dados.habilidades.size():
+				if _pode_colapso(atual):
+					Sons.tocar("menu_confirmar", 0.0, 0.0)
+					_emitir({"tipo": "colapso"})
+				return
 			var h: Habilidade = atual.dados.habilidades[indice]
 			if atual.sp < h.custo_sp:
 				_erro("SP insuficiente para %s!" % h.nome)
@@ -541,6 +669,8 @@ func _confirmar_menu() -> void:
 			var nomes: Array[String] = []
 			for h in atual.dados.habilidades:
 				nomes.append("%s (%d SP)" % [h.nome, h.custo_sp])
+			if _pode_colapso(atual):
+				nomes.append("Colapso Magmático (1x)")
 			_abrir_menu(nomes, Estado.MENU_ESPECIAL)
 		"magia":
 			if atual.dados.magias.is_empty():
@@ -807,6 +937,9 @@ func _atualizar_status() -> void:
 
 func _atualizar_dica_combo() -> void:
 	lbl_combo.text = ""
+	if _pode_colapso(atual):
+		lbl_combo.text = "COLAPSO MAGMÁTICO DISPONÍVEL!"
+		return
 	for combo in combos:
 		if combo.segundo_unidade != atual.dados.nome:
 			continue
@@ -867,6 +1000,14 @@ func _acao_automatica(c: Combatente) -> Dictionary:
 	# --so-ataque: simula um jogador que só usa o ataque básico (pior caso do balanceamento)
 	if "--so-ataque" in OS.get_cmdline_user_args():
 		return {"tipo": "atacar", "alvo": alvo}
+	if _pode_colapso(c):
+		return {"tipo": "colapso"}
+	# No teste final, deixa Spike e Gordot completarem a Investida Dupla antes
+	# de consumir a preparação de Spike com o combo Inferno Esmeralda.
+	if encontro == "final" and c.dados.nome == "Thyr" and not colapso_desbloqueado:
+		var gordot := _buscar_monstro("Gordot")
+		if gordot != null and gordot.sp >= 10:
+			return {"tipo": "atacar", "alvo": alvo}
 	var ferido := _mais_ferido(monstros)
 	for m in c.dados.magias:
 		if m.cura and c.mp >= m.custo_mp and ferido.hp < ferido.hp_max * 0.35:

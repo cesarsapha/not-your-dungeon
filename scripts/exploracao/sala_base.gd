@@ -28,6 +28,7 @@ const FOLHAS_EQUIPE := {
 const ALCANCE_MOEDA := 34.0
 
 var id_cenario := ""
+var fundo_cenario: Sprite2D
 var escala := 1.0
 var deslocamento := 0.0
 ## Nó com ordenação por Y: personagens, baús e itens (quem está mais abaixo fica na frente).
@@ -61,7 +62,9 @@ func montar(id: String, area: PackedVector2Array, entrada: Vector2, em_tela := f
 	autoteste = "--autoteste" in OS.get_cmdline_user_args()
 	RenderingServer.set_default_clear_color(Color(0.04, 0.05, 0.07))
 	id_cenario = id
+	mostrar_colisao = mostrar_colisao or get_tree().has_meta("revisao_salas")
 	var fundo := Cenarios.montar(self, id)
+	fundo_cenario = fundo
 	escala = fundo.get_meta("escala")
 	deslocamento = fundo.get_meta("deslocamento")
 
@@ -114,7 +117,12 @@ func _criar_seguidores() -> void:
 	for nome in Progresso.equipe:
 		if nome == "Spike" or not FOLHAS_EQUIPE.has(nome):
 			continue
-		adicionar_seguidor(nome, anterior, jogador.position + Vector2(-26 * i, -14 * i))
+		var pos := jogador.position + Vector2(-26 * i, -14 * i)
+		if not Geometry2D.is_point_in_polygon(pos, jogador.area_caminhavel):
+			pos = jogador.position + Vector2(0, 25 * i)
+		if not Geometry2D.is_point_in_polygon(pos, jogador.area_caminhavel):
+			pos = jogador.position
+		adicionar_seguidor(nome, anterior, pos)
 		anterior = seguidores[nome]
 		i += 1
 
@@ -302,7 +310,7 @@ func _mostrar_aviso(texto: String) -> void:
 
 ## Escurece a tela e troca de cena.
 func ir_para(cena: String) -> void:
-	if saindo:
+	if saindo or get_tree().has_meta("revisao_salas"):
 		return
 	saindo = true
 	jogador.bloqueado = true
@@ -422,6 +430,8 @@ func _draw() -> void:
 	if not pontos.is_empty():
 		pontos.append(pontos[0])
 		draw_polyline(pontos, Color.GREEN, 2.0)
+	for obstaculo in jogador.obstaculos:
+		draw_rect(obstaculo, Color(1, 0.35, 0.35, 0.6), false, 2.0)
 	for s in saidas:
 		draw_rect(s.area, Color(0, 1, 1, 0.3))
 	for i in interacoes:

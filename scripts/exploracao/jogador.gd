@@ -1,4 +1,3 @@
-
 class_name Jogador
 extends Node2D
 ## Personagem controlado na exploração (setas ou WASD).
@@ -20,6 +19,8 @@ var limites := Rect2(0, 0, 1280, 720)
 ## Polígono que delimita a área caminhável em cenários irregulares.
 ## Quando vazio, utiliza apenas os limites retangulares da sala.
 var area_caminhavel := PackedVector2Array()
+## Obstáculos internos opcionais (bases de pilares, etc.).
+var obstaculos: Array[Rect2] = []
 
 ## Quando verdadeiro (diálogo aberto, troca de cena), ignora o controle.
 var bloqueado := false
@@ -86,17 +87,12 @@ func _process(delta: float) -> void:
 		_parar()
 		_proximo_passo = 0.0   # ao voltar a andar, o primeiro passo soa na hora
 		return
-	# Som de passo a cada INTERVALO_PASSO segundos enquanto anda
-	_proximo_passo -= delta
-	if _proximo_passo <= 0.0:
-		Sons.tocar("passo", -4.0, 0.08)
-		_proximo_passo = INTERVALO_PASSO
-
 	# -------------------------------------------------- Movimentação
 
 	# Calcula a próxima posição do personagem.
 	# O delta mantém a velocidade independente da taxa de quadros.
 	# O clamp impede que o personagem ultrapasse os limites retangulares.
+	var anterior := position
 	var destino := (position + v * VELOCIDADE * delta).clamp(
 		limites.position, limites.end
 	)
@@ -112,15 +108,29 @@ func _process(delta: float) -> void:
 		var destino_x := Vector2(destino.x, position.y)
 
 		# Só altera a posição X se o destino estiver dentro do polígono.
-		if Geometry2D.is_point_in_polygon(destino_x, area_caminhavel):
+		if _ponto_livre(destino_x):
 			position.x = destino.x
 
 		# Verifica movimentação vertical.
 		var destino_y := Vector2(position.x, destino.y)
 
 		# Só altera a posição Y se o destino estiver dentro do polígono.
-		if Geometry2D.is_point_in_polygon(destino_y, area_caminhavel):
+		if _ponto_livre(destino_y):
 			position.y = destino.y
+
+	# Usa o deslocamento real, não apenas a tecla pressionada.
+	# Assim não caminha nem toca passos contra uma parede.
+	v = position - anterior
+	if v.length_squared() < 0.000001:
+		_parar()
+		_proximo_passo = 0.0
+		return
+
+	# Som de passo a cada INTERVALO_PASSO segundos enquanto anda
+	_proximo_passo -= delta
+	if _proximo_passo <= 0.0:
+		Sons.tocar("passo", -4.0, 0.08)
+		_proximo_passo = INTERVALO_PASSO
 
 	# -------------------------------------------------- Animações
 
@@ -129,7 +139,7 @@ func _process(delta: float) -> void:
 
 	# Prioriza a animação lateral quando o movimento
 	# horizontal é predominante ou diagonal.
-	if absf(v.x) >= absf(v.y):
+	if absf(v.x) + 0.001 >= absf(v.y):
 		_olhando = "lado"
 		FolhaSprites.virar(anim, v.x < 0)
 		_tocar("andar_lado")
@@ -146,7 +156,16 @@ func _process(delta: float) -> void:
 		_olhando = "costas"
 		FolhaSprites.virar(anim, false)
 		FolhaSprites.posar(anim, "costas")
-		anim.position.y += sin(_tempo * 14.0) * 1.5
+		anim.position.y -= absf(sin(_tempo * 14.0)) * 2.0
+
+
+func _ponto_livre(ponto: Vector2) -> bool:
+	if not Geometry2D.is_point_in_polygon(ponto, area_caminhavel):
+		return false
+	for obstaculo in obstaculos:
+		if obstaculo.has_point(ponto):
+			return false
+	return true
 
 
 # Reproduz uma animação sem reiniciá-la desnecessariamente.
@@ -158,6 +177,9 @@ func _tocar(nome: String) -> void:
 # Interrompe a caminhada e mantém o personagem
 # em uma pose estática correspondente à última direção.
 func _parar() -> void:
+	_tempo = 0.0
+	# Restaura a âncora dos pés após o balanço de caminhada.
+	FolhaSprites.virar(anim, anim.flip_h if _olhando == "lado" else false)
 	match _olhando:
 		# Mantém a pose lateral e o espelhamento atual.
 		"lado":

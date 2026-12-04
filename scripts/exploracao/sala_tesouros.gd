@@ -4,36 +4,51 @@ extends SalaBase
 ## Apresenta os equipamentos, que são vestidos no menu da equipe (tecla C).
 ##
 ## Cenário definitivo esperado: arte/cenarios/masmorra_1/sala_tesouros.png
-## Provisório: sala_final.png tingida de dourado (imagem 1024 x 765). As coordenadas abaixo
-## são dessa imagem; ajuste AREA e as posições quando o cenário definitivo chegar.
+## Coordenadas do cenário definitivo na tela lógica (1280 x 720).
 
 const PROXIMA_CENA := "res://cenas/sala_comerciantes.tscn"
 
 const AREA := [
-	Vector2(90, 330), Vector2(940, 330), Vector2(975, 520), Vector2(930, 640),
-	Vector2(820, 720), Vector2(610, 745), Vector2(420, 745), Vector2(200, 720),
-	Vector2(80, 620), Vector2(60, 470),
+	Vector2(300, 305), Vector2(346, 288), Vector2(420, 278), Vector2(455, 285),
+	Vector2(505, 286), Vector2(570, 280), Vector2(700, 283), Vector2(785, 280),
+	Vector2(840, 290), Vector2(920, 280), Vector2(963, 300), Vector2(970, 384),
+	Vector2(985, 455), Vector2(981, 515), Vector2(950, 550), Vector2(902, 563),
+	Vector2(850, 592), Vector2(725, 606), Vector2(704, 650), Vector2(590, 650),
+	Vector2(567, 606), Vector2(440, 600), Vector2(401, 555), Vector2(350, 545),
+	Vector2(322, 495), Vector2(329, 440), Vector2(315, 399), Vector2(297, 370),
 ]
-const ENTRADA := Vector2(512, 705)
-const MOEDAS := [Vector2(180, 560), Vector2(300, 500), Vector2(650, 520), Vector2(720, 650), Vector2(860, 560), Vector2(470, 640)]
+const ENTRADA := Vector2(640, 575)
+const MOEDAS := [
+	Vector2(380, 385), Vector2(414, 455), Vector2(580, 455), Vector2(700, 480),
+	Vector2(888, 455), Vector2(875, 530),
+]
 
 
 func _ready() -> void:
-	montar("sala_tesouros", PackedVector2Array(AREA), ENTRADA)
+	montar("sala_tesouros", PackedVector2Array(AREA), ENTRADA, true)
+	# Bases das duas colunas centrais; o resto da sala permanece livre.
+	jogador.obstaculos = [Rect2(440, 450, 64, 66), Rect2(790, 450, 64, 66)]
 	for s: Seguidor in seguidores.values():
-		s.reposicionar(jogador.position + Vector2(0, 30))
+		s.reposicionar(jogador.position + Vector2(-36, 18))
 
-	adicionar_bau("tesouro_bau_1", p(230, 420), {"moedas": 25, "itens": ["pocao"]})
-	adicionar_bau("tesouro_bau_2", p(512, 370), {"moedas": 10, "itens": ["espada_enferrujada"]})
-	adicionar_bau("tesouro_bau_3", p(800, 430), {"itens": ["amuleto_cristal"]})
-	adicionar_item_chao("tesouro_couraca", "couraca_couro", p(350, 610), 34.0)
+	# Baús menores, apoiados no chão e afastados da passagem lateral.
+	var bau1 := adicionar_bau("tesouro_bau_1", Vector2(402, 345), {"moedas": 25, "itens": ["pocao"]})
+	var bau2 := adicionar_bau("tesouro_bau_2", Vector2(620, 325), {"moedas": 10, "itens": ["espada_enferrujada"]})
+	var bau3 := adicionar_bau("tesouro_bau_3", Vector2(920, 365), {"itens": ["amuleto_cristal"]})
+	for bau: Bau in [bau1, bau2, bau3]:
+		# Escala em torno da base: preserva o apoio ao chão ao abrir.
+		bau.scale = Vector2(0.8, 0.8)
+		bau.modulate = Color(0.92, 0.91, 0.90)
+		# Colisao somente na base do bau, com pequena margem para os pes.
+		# Continua bloqueando depois de aberto; o ponto de interacao fica livre.
+		jogador.obstaculos.append(Rect2(bau.position + Vector2(-30, -23), Vector2(60, 30)))
+	adicionar_item_chao("tesouro_couraca", "couraca_couro", Vector2(555, 535), 34.0)
 	for i in MOEDAS.size():
-		adicionar_moeda("tesouro_moeda_%d" % i, p(MOEDAS[i].x, MOEDAS[i].y))
+		adicionar_moeda("tesouro_moeda_%d" % i, MOEDAS[i])
 
-	# Saída lateral direita, para a sala dos kobolds
-	var saida := p(965, 450)
-	adicionar_saida(Rect2(saida - Vector2(30, 45), Vector2(60, 90)), PROXIMA_CENA)
-	hud.objetivo("abrir os baús e seguir pela passagem à direita")
+	# Saída pela porta lateral esquerda, para a sala dos kobolds.
+	adicionar_saida(Rect2(298, 305, 45, 52), PROXIMA_CENA)
+	hud.objetivo("abrir os baús e seguir pela passagem à esquerda")
 
 	if not Progresso.tem("tesouros_visto"):
 		Progresso.marcar("tesouros_visto")
