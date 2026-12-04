@@ -342,6 +342,92 @@ def derrota():
     return passa_baixa(em(1.9, *partes), 1800)
 
 
+# ------------------------------------------------------------------ Fases 1.2 a 1.5
+
+def moeda():
+    """Moeda recolhida: dois toques metálicos agudos."""
+    return em(0.35, (0, metal([1975, 3950], 0.2, 0.06)), (0.07, metal([2637, 5274], 0.28, 0.08)))
+
+
+def bau_abrir():
+    """Baú abrindo: rangido da dobradiça + brilho do tesouro."""
+    d = 0.9
+    t = t_de(0.45)
+    rangido = passa_banda(serra(180 + 60 * np.sin(2 * np.pi * 3 * t) + rng.uniform(-20, 20, len(t)), 0.45), 300, 1800)
+    rangido *= env(0.45, 0.05, 0.3)
+    batida = passa_baixa(ruido(0.12), 500) * env(0.12, 0.002, 0.03)
+    brilho = sum(seno(f, 0.45) * env(0.45, 0.01, 0.15) for f in (1318, 1568, 2093)) / 3
+    return em(d, (0, rangido * 0.6), (0.4, batida), (0.45, brilho * 0.6))
+
+
+def compra():
+    """Loja: tilintar de moedas trocando de mão."""
+    partes = [(i * 0.06, metal([1760 + i * 220, 3520 + i * 330], 0.22, 0.05)) for i in range(4)]
+    return em(0.5, *partes)
+
+
+def pergaminho():
+    """Pergaminho aberto: papel farfalhando e um acorde mágico."""
+    d = 1.0
+    papel = passa_banda(ruido(0.35), 1500, 6000) * env(0.35, 0.02, 0.1)
+    acorde = sum(seno(f, 0.7) * env(0.7, 0.05, 0.3) for f in (523, 659, 784, 1046)) / 4
+    return em(d, (0, papel * 0.5), (0.25, acorde))
+
+
+def magia_fogo():
+    """Chamas: sopro grave de ruído que cresce e estala."""
+    d = 0.7
+    chama = passa_baixa(ruido(d), varrer(300, 2500, d, 0.5)) * env(d, 0.08, 0.3)
+    estalos = (rng.uniform(0, 1, int(d * TAXA)) > 0.998) * rng.uniform(-1, 1, int(d * TAXA))
+    return chama * 1.2 + passa_baixa(estalos, 5000) * 4
+
+
+def magia_cristal():
+    """Estilhaço de cristal: carga aguda e vidro quebrando."""
+    carga = seno(varrer(600, 2400, 0.3), 0.3) * env(0.3, 0.2, 0.1) * 0.4
+    vidro = metal([2349, 3322, 4699, 5588], 0.5, 0.12)
+    return em(0.85, (0, carga), (0.28, vidro))
+
+
+def magia_cura():
+    """Luz restauradora: acorde maior subindo, suave."""
+    partes = [(i * 0.08, seno(f, 0.6) * env(0.6, 0.05, 0.25)) for i, f in enumerate((523, 659, 784, 1046, 1318))]
+    return em(1.0, *partes)
+
+
+def magia_arcana():
+    """Tempestade arcana: zumbido violeta pulsando + descargas."""
+    d = 0.9
+    t = t_de(d)
+    zumbido = passa_baixa(serra(110 + 30 * np.sin(2 * np.pi * 9 * t), d), 1400) * env(d, 0.1, 0.4)
+    descargas = passa_banda(ruido(d), 1500, 5000) * (np.sin(2 * np.pi * 12 * t) > 0.7) * env(d, 0.05, 0.4)
+    return zumbido * 0.7 + descargas * 0.6
+
+
+def onda_infernal():
+    """Thyr: a garra crava no chão e a onda de fogo atravessa a sala."""
+    d = 1.2
+    cravar = passa_baixa(ruido(0.2), 400) * env(0.2, 0.002, 0.06) * 1.5
+    onda = passa_baixa(ruido(1.0), varrer(200, 3000, 1.0, 0.6)) * env(1.0, 0.2, 0.45) * 1.3
+    grave = seno(varrer(70, 45, 1.0), 1.0) * env(1.0, 0.05, 0.4) * 0.8
+    return em(d, (0, cravar), (0.12, onda), (0.12, grave))
+
+
+def alavanca():
+    """Alavanca da cela + grades subindo."""
+    clique = metal([700, 1400], 0.15, 0.03)
+    grade = passa_banda(ruido(0.6), 200, 1500) * env(0.6, 0.05, 0.3) * 0.7
+    return em(0.9, (0, clique), (0.15, grade))
+
+
+def descanso():
+    """Ponto de descanso: brasas e um acorde calmo."""
+    d = 1.4
+    brasas = passa_baixa(ruido(d), 900) * env(d, 0.3, 0.6) * 0.5
+    acorde = sum(seno(f, 1.2) * env(1.2, 0.2, 0.5) for f in (392, 494, 587)) / 3
+    return em(d, (0, brasas), (0.1, acorde))
+
+
 # ------------------------------------------------------------------
 
 SONS = [
@@ -351,10 +437,12 @@ SONS = [
     defender, bloqueio, derrotado,
     investida_esmeralda, investida_relampago, golpe_maca, provocar,
     pocao, veneno, combo_pronto, combo, inicio_combate, vitoria, derrota,
+    moeda, bau_abrir, compra, pergaminho, magia_fogo, magia_cristal, magia_cura,
+    magia_arcana, onda_infernal, alavanca, descanso,
 ]
 
 VOLUMES = {"passo_1": 0.6, "passo_2": 0.6, "passo_3": 0.6, "passo_4": 0.6,
-           "menu_mover": 0.5, "dialogo_avancar": 0.5, "vitoria": 0.7, "derrota": 0.7}
+           "menu_mover": 0.5, "moeda": 0.55, "compra": 0.6, "dialogo_avancar": 0.5, "vitoria": 0.7, "derrota": 0.7}
 
 
 if __name__ == "__main__":

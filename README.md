@@ -4,7 +4,7 @@
 
 RPG tático por turnos em 2D, desenvolvido em **Godot**, no qual o jogador controla monstros que lutam contra as inquisições humanas e buscam recuperar a liberdade de escolher seu próprio destino.
 
-Projeto acadêmico em desenvolvimento. A versão atual concentra-se na **Fase 1.1 ("A invasão começa")** da primeira masmorra, o **Abismo de Cristais**. O GDD descreve também as funcionalidades planejadas para o jogo completo.
+Projeto acadêmico em desenvolvimento. A versão atual é uma **demonstração completa da primeira masmorra, o Abismo de Cristais** (Fases 1.1 a 1.5), do início até a tela de conclusão. As Fases 1.2 a 1.5 estão documentadas em [`docs/MASMORRA_1.md`](docs/MASMORRA_1.md). O GDD descreve também as funcionalidades planejadas para o jogo completo.
 
 ## Como executar
 
@@ -20,6 +20,7 @@ Projeto acadêmico em desenvolvimento. A versão atual concentra-se na **Fase 1.
 | Setas direcionais | Navegação nos menus de combate |
 | Z | Interagir, confirmar e avançar diálogos |
 | X | Voltar ou cancelar |
+| C ou Tab | Menu da equipe (equipamentos, magias e bolsa) durante a exploração |
 
 ## Protótipo atual
 
@@ -37,9 +38,18 @@ A Fase 1.1 apresenta quatro ambientes conectados, seguindo o GDD, com exploraç�
 | 2 | Corredor | Spike encontra a picareta ([Z] para pegar); a saída só libera depois de pegá-la. |
 | 3 | Câmara dos cristais | Spike minera o cristal dourado; na terceira interação, uma flecha atinge o cristal e revela a invasão. |
 | 4 | Sala de resgate | Spike enfrenta **dois mercenários básicos** (primeiro combate), coleta a chave após a vitória e liberta Gordot. Após o diálogo, Gordot entra para a equipe e acompanha Spike. |
-| Fim | — | Saindo da sala de resgate com o Gordot, aparece a tela **Fase 1.1 concluída**, com um resumo e o aviso da Fase 1.2 (em desenvolvimento); Z volta à tela inicial. Perder o combate permite tentar de novo. |
+| Fim | — | Saindo da sala de resgate com o Gordot, aparece a tela **Fase 1.1 concluída**; Z segue para a Fase 1.2. Perder o combate permite tentar de novo. |
 
-A **sala final** e o combate contra o chefe, o lacaio e o arqueiro continuam no projeto, mas desligados: pelo GDD, essa luta é a da **Fase 1.5 (Câmara principal)**, com Spike, Gordot e Thyr.
+### Fases 1.2 a 1.5
+
+| Fase | Salas | Acontecimento |
+|---|---|---|
+| 1.2 Riquezas e armamentos | Corredor estreito, sala de tesouros, kobolds comerciantes | Moedas, baús, equipamentos e loja |
+| 1.3 Biblioteca | Corredor da biblioteca, biblioteca saqueada | Combate contra 3 magos mercenários; pergaminhos ensinam magias (MP) |
+| 1.4 Prisões | Corredor das prisões, cela de Thyr | Alavanca, recrutamento de Thyr (Onda Infernal), braseiro de descanso |
+| 1.5 Câmara principal | Sala final | Spike, Gordot e Thyr contra o Líder, um lacaio e um arqueiro; encerramento com Zork e tela de fim da demonstração |
+
+As salas novas usam **cenários provisórios** até a arte definitiva existir; a lista do que falta está em [`docs/ASSETS_PENDENTES.md`](docs/ASSETS_PENDENTES.md).
 
 ### Cenários
 
@@ -61,7 +71,7 @@ A **sala final** e o combate contra o chefe, o lacaio e o arqueiro continuam no 
 |---|---|---|---|
 | Spike | Réptil verde com cimitarra e cachecol roxo | Agilidade; age primeiro | Investida Esmeralda |
 | Gordot | Ogro roxo com tronco de madeira | Defesa; bônus de vida | Impacto Colossal |
-| Thyr | Armadura vazia com garra e espada flamejantes | Magia (planejado) | Onda Infernal (planejada) |
+| Thyr | Armadura vazia com garra e espada flamejantes | Magia; recrutado na Fase 1.4 | Onda Infernal (dano mágico em área, queimadura) |
 | Zork | Cavaleiro de armadura escura, lança e aura ciano | Imperador da masmorra, NPC | Lâminas Espectrais do Imperador (planejada para combate) |
 
 | Spike | Gordot | Thyr | Zork |
@@ -77,13 +87,15 @@ A **sala final** e o combate contra o chefe, o lacaio e o arqueiro continuam no 
 
 ## Sistema de combate
 
-Combate por turnos, sem grade de movimentação. A ordem das ações considera a velocidade das unidades. As ações disponíveis incluem ataque básico, defesa, habilidade especial, item e fuga (quando permitida pelas regras do encontro).
+Combate por turnos, sem grade de movimentação. A ordem das ações considera a velocidade das unidades. As ações disponíveis incluem ataque básico, defesa, habilidade especial, magia (gasta MP), item e fuga (quando permitida pelas regras do encontro).
 
 - **Investida Esmeralda:** custa 8 SP, possui multiplicador de ataque de 1,5 e inicia a combinação com Gordot.
 - **Impacto Colossal:** custa 10 SP, possui multiplicador de ataque de 1,7 e provoca os inimigos por dois turnos, com redução de 30% no dano recebido.
 - **Investida Dupla:** combo ativado quando Spike utiliza Investida Esmeralda e Gordot utiliza Impacto Colossal na mesma rodada, nessa ordem. Causa dano adicional aos inimigos.
 - **Defesa:** reduz o dano recebido em 50%.
-- **Poção:** recupera 40 HP.
+- **Onda Infernal (Thyr):** custa 12 SP, dano mágico em todos os inimigos, 40% de chance de queimadura.
+- **Inferno Esmeralda:** combo de Investida Esmeralda (Spike) seguida da Onda Infernal (Thyr) na mesma rodada.
+- **Poção:** recupera 40 HP. **Éter:** recupera 20 MP.
 
 ### Atributos do protótipo
 
@@ -91,9 +103,11 @@ Combate por turnos, sem grade de movimentação. A ordem das ações considera a
 |---|---:|---:|---:|---:|---:|
 | Spike | 120 | 40 | 20 | 6 | 14 |
 | Gordot | 192 | 30 | 16 | 10 | 4 |
+| Thyr | 105 | 30 | 14 | 6 | 7 |
+| Mago mercenário | 100 | 0 | 10 | 3 | 9 |
 | Lacaio | 45 | 0 | 18 | 4 | 8 |
 | Arqueiro | 35 | 0 | 21 | 2 | 10 |
-| Líder | 190 | 0 | 30 | 8 | 6 |
+| Líder | 190 (300 na Fase 1.5) | 0 | 30 | 8 | 6 |
 
 Os valores são provisórios e devem ser conferidos em `scripts/combate/banco_dados.gd`, fonte de referência para o balanceamento. O HP de Gordot inclui o bônus de 20% sobre sua vida base de 160.
 
@@ -136,8 +150,17 @@ Os nomes seguem o padrão `<personagem>_combate1.png`, `<personagem>_combate2.pn
 | `scripts/exploracao/corredor.gd` | Exploração e transição |
 | `scripts/exploracao/camara_cristais.gd` | Mineração e emboscada |
 | `scripts/exploracao/sala_resgate.gd` | Primeiro encontro, chave, diálogo e recrutamento |
-| `scripts/exploracao/sala_final.gd` | Apresentação do chefe (reservada para a Fase 1.5; fora do fluxo atual) |
-| `scripts/exploracao/fase_concluida.gd` | Tela de fim da Fase 1.1 |
+| `scripts/exploracao/sala_final.gd` | Fase 1.5: apresentação do chefe e encerramento com Zork |
+| `scripts/exploracao/fase_concluida.gd` | Telas de fim da Fase 1.1 e da demonstração |
+| `scripts/exploracao/sala_base.gd` | Base das salas novas: chão, seguidores, interações, moedas, baús, saídas, diálogos |
+| `scripts/exploracao/<sala>.gd` | Uma por sala das Fases 1.2 a 1.4 (ver `docs/MASMORRA_1.md`) |
+| `scripts/comum/progresso.gd` | Autoload `Progresso`: moedas, itens, equipe, equipamentos, magias e MP entre cenas |
+| `scripts/comum/catalogo_itens.gd` | Itens, preços e bônus de equipamento |
+| `scripts/comum/cenarios.gd` | Cenário definitivo ou provisório de cada sala |
+| `scripts/comum/caixa_dialogo.gd` | Caixa de diálogo com retratos |
+| `scripts/combate/magia.gd`, `encontros.gd`, `efeitos_combate.gd` | Magias, dados dos encontros e partículas de combate |
+| `scripts/menu/menu_equipe.gd`, `loja.gd` | Menu da equipe e loja dos kobolds |
+| `testes/` | Teste automático do fluxo completo e capturas de tela |
 | `scripts/comum/sons.gd` | Autoload `Sons`: efeitos sonoros (`Sons.tocar("impacto")`) e música (`Sons.tocar_musica("combate")`) |
 | `scripts/exploracao/transicao_combate.gd` | Efeito visual reutilizável de entrada em batalha |
 | `scripts/comum/folha_sprites.gd` | Carregamento das animações |
@@ -148,11 +171,11 @@ Os nomes seguem o padrão `<personagem>_combate1.png`, `<personagem>_combate2.pn
 
 ## Desenvolvimento futuro
 
-- Encerramento narrativo da primeira fase, refinamento do balanceamento e efeitos sonoros.
+- Arte definitiva dos cenários das Fases 1.2 a 1.4 e dos magos mercenários.
 - Substituição do marcador provisório da chave pelo sprite definitivo.
 - Aprimoramento das animações de ataque e dos projéteis durante o combate.
-- Magias com MP, stagger, moral, acertos críticos com interação de tempo, progressão e equipamentos.
-- Novas fases, monstros recrutáveis e gerenciamento da equipe.
+- Stagger, moral, acertos críticos com interação de tempo e progressão de nível.
+- Salvar e carregar o jogo; masmorras 2 a 5.
 
 O GDD contém a visão ampliada do jogo; nem todos os sistemas descritos nele estão disponíveis no protótipo.
 
@@ -160,6 +183,8 @@ O GDD contém a visão ampliada do jogo; nem todos os sistemas descritos nele es
 
 - [GDD completo](docs/GDD_Not_your_Dungeon.docx)
 - [Resumo do GDD](docs/GDD.md)
+- [Masmorra 1: Fases 1.2 a 1.5](docs/MASMORRA_1.md)
+- [Recursos artísticos pendentes](docs/ASSETS_PENDENTES.md)
 
 ## Equipe
 

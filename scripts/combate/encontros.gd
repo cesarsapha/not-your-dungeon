@@ -1,0 +1,77 @@
+class_name Encontros
+extends RefCounted
+## Encontros de combate da primeira masmorra. A exploração escolhe o encontro com
+## get_tree().set_meta("encontro", "<id>") antes de abrir cenas/combate.tscn.
+##
+## Campos:
+##   inimigos         Array[DadosUnidade]
+##   posicoes         posição (pé) de cada inimigo na tela de combate
+##   cenario          id do cenário de fundo (ver scripts/comum/cenarios.gd)
+##   inicio           mensagem do começo da batalha
+##   vitoria / info_vitoria   textos da tela de vitória
+##   retorno          cena aberta depois da vitória
+##   marca            marca de vitória gravada (tree meta na Fase 1.1, Progresso nas demais)
+##   recompensa       moedas ganhas na vitória
+##   chefe            não permite fugir e usa o texto de chefe
+##   equipe_padrao    equipe usada quando o combate é aberto direto (testes)
+
+const POS_PADRAO := [Vector2(850, 390), Vector2(980, 470), Vector2(790, 500)]
+## No confronto final, o líder ocupa a primeira linha, mais perto dos monstros.
+## A ordem corresponde a lacaio, líder e arqueiro.
+const POS_FINAL := [Vector2(970, 345), Vector2(755, 430), Vector2(1000, 485)]
+
+
+static func dados(id: String) -> Dictionary:
+	match id:
+		"resgate":
+			# GDD, Fase 1.1 Tela 4: primeiro combate contra dois mercenários básicos
+			var inimigos: Array[DadosUnidade] = [BancoDados.mercenario_lacaio(1), BancoDados.mercenario_lacaio(2)]
+			return {
+				"inimigos": inimigos, "posicoes": POS_PADRAO, "cenario": "sala_resgate",
+				"inicio": "Os mercenários impedem o resgate de Gordot!",
+				"vitoria": "VITÓRIA! Os mercenários deixaram uma chave.",
+				"info_vitoria": "Pressione Z para retornar à sala de resgate.",
+				"retorno": "res://cenas/sala_resgate.tscn", "marca": "resgate_vencido",
+				"recompensa": 15, "chefe": false, "equipe_padrao": ["Spike"],
+			}
+		"biblioteca":
+			# GDD, Fase 1.3 Tela 2: três magos mercenários saqueando pergaminhos
+			var magos: Array[DadosUnidade] = [
+				BancoDados.mercenario_mago(1), BancoDados.mercenario_mago(2), BancoDados.mercenario_mago(3)]
+			return {
+				"inimigos": magos, "posicoes": POS_PADRAO, "cenario": "biblioteca",
+				"inicio": "Três magos mercenários saqueiam a biblioteca!",
+				"vitoria": "VITÓRIA! Os magos largaram os pergaminhos.",
+				"info_vitoria": "Pressione Z para recolher os pergaminhos.",
+				"retorno": "res://cenas/biblioteca.tscn", "marca": "biblioteca_vencida",
+				"recompensa": 40, "chefe": false, "equipe_padrao": ["Spike", "Gordot"],
+			}
+	# "final" — GDD, Fase 1.5: chefe, um básico e um atirador contra Spike, Gordot e Thyr
+	var grupo: Array[DadosUnidade] = [
+		BancoDados.mercenario_lacaio(1), BancoDados.mercenario_lider(), BancoDados.mercenario_arqueiro()]
+	# Balanceamento para três aliados (Spike, Gordot e Thyr com magias e equipamentos):
+	# só a vida e a resistência mágica deste grupo aumentam; o dano continua o do banco de dados.
+	_reforcar(grupo[0], 80, 5)
+	_reforcar(grupo[1], 300, 8)
+	_reforcar(grupo[2], 65, 4)
+	return {
+		"inimigos": grupo, "posicoes": POS_FINAL, "cenario": "sala_final",
+		"inicio": "Os mercenários avançam, liderados pelo Mercenário Líder!",
+		"vitoria": "VITÓRIA! O Mercenário Líder caiu.",
+		"info_vitoria": "Pressione Z para continuar.",
+		"retorno": "res://cenas/sala_final.tscn", "marca": "camara_vencida",
+		"recompensa": 60, "chefe": true, "equipe_padrao": ["Spike", "Gordot", "Thyr"],
+	}
+
+
+## Ajusta vida e resistência mágica de um inimigo só neste encontro.
+static func _reforcar(d: DadosUnidade, hp: int, resistencia: int) -> void:
+	d.hp_max = hp
+	d.resistencia_magica = resistencia
+
+
+## Fundo da batalha: a sala de resgate e a sala final usam a arte definitiva já existente.
+static func caminho_cenario(id_cenario: String) -> String:
+	if id_cenario == "sala_resgate":
+		return "res://arte/cenarios/masmorra_1/sala_resgate.png"
+	return Cenarios.caminho(id_cenario)

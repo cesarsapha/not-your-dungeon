@@ -14,7 +14,7 @@ const DISTANCIA_CHAVE := 55.0
 const DISTANCIA_GORDOT := 90.0
 # A última sala possui uma cena própria para apresentar o chefe.
 # Fim da Fase 1.1 (GDD): depois de libertar o Gordot, os dois seguem para a próxima área.
-# A sala final (cenas/sala_final.tscn) fica guardada para a Fase 1.5.
+# A tela de conclusão da Fase 1.1 leva ao corredor estreito (Fase 1.2).
 const PROXIMA_CENA := "res://cenas/fase_concluida.tscn"
 const TRANSICAO = preload("res://scripts/exploracao/transicao_combate.gd")
 const VELOCIDADE_GORDOT := 185.0
@@ -344,6 +344,8 @@ func _criar_gordot_livre() -> void:
 # Liberta e recruta Gordot, removendo o obstáculo das correntes.
 func _libertar_gordot() -> void:
 	get_tree().set_meta("gordot_recrutado", true)
+	# Gordot passa a fazer parte da equipe guardada no Progresso (combates das próximas fases)
+	Progresso.recrutar("Gordot")
 	if is_instance_valid(gordot_preso):
 		gordot_preso.queue_free()
 		gordot_preso = null

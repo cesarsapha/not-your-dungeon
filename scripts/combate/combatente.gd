@@ -8,12 +8,18 @@ var dados: DadosUnidade
 var hp := 0
 var hp_max := 0
 var sp := 0
+## MP atual (magias). Os monstros começam com o MP guardado no Progresso.
+var mp := 0
+var mp_max := 0
 var defendendo := false:
 	set(valor):
 		defendendo = valor
 		queue_redraw()
 var veneno_turnos := 0
 var veneno_dano := 0
+## Queimadura (Onda Infernal, Chama Fátua): dano no começo de cada turno.
+var queimadura_turnos := 0
+var queimadura_dano := 0
 ## Turnos restantes de provocação (atrai ataques e recebe 30% menos dano).
 var provocando := 0:
 	set(valor):
@@ -37,6 +43,8 @@ func configurar(d: DadosUnidade) -> void:
 	hp_max = roundi(d.hp_max * (1.0 + d.bonus_vida))
 	hp = hp_max
 	sp = d.sp_max
+	mp_max = d.mp_max
+	mp = mp_max
 	if d.animacoes != "" and _carregar_animacoes(d.animacoes):
 		pass
 	elif d.textura:
@@ -49,6 +57,7 @@ func configurar(d: DadosUnidade) -> void:
 		if escala < 1.0:
 			_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		_sprite.position = Vector2(0, -d.tamanho.y / 2)
+		_sprite.self_modulate = d.tinta
 		add_child(_sprite)
 	queue_redraw()
 
@@ -59,6 +68,8 @@ func _carregar_animacoes(caminho: String) -> bool:
 	if _anim == null:
 		return false
 	add_child(_anim)
+	# Sprites provisórios tingidos (ex.: mago mercenário = lacaio em roxo)
+	_anim.self_modulate = dados.tinta
 	_anim.play("parado")
 	return true
 
@@ -137,6 +148,12 @@ func _draw() -> void:
 	draw_rect(Rect2(-largura / 2, topo, largura * hp / float(hp_max), 8), Color(0.85, 0.15, 0.15))
 	if veneno_turnos > 0:
 		draw_string(fonte, Vector2(largura / 2 + 4, topo + 9), "VEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.GREEN_YELLOW)
+	elif queimadura_turnos > 0:
+		draw_string(fonte, Vector2(largura / 2 + 4, topo + 9), "QUEI", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.55, 0.3))
+	# Barra de MP (só de quem usa magia)
+	if mp_max > 0:
+		draw_rect(Rect2(-largura / 2, topo + 9, largura, 4), Color(0.05, 0.05, 0.15))
+		draw_rect(Rect2(-largura / 2, topo + 9, largura * mp / float(mp_max), 4), Color(0.35, 0.55, 1.0))
 	if defendendo:
 		draw_string(fonte, Vector2(-largura / 2 - 32, topo + 9), "DEF", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.SKY_BLUE)
 	elif provocando > 0:

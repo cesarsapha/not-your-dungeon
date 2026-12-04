@@ -1,0 +1,465 @@
+class_name SalaBase
+extends Node2D
+## Base das salas de exploração das Fases 1.2 a 1.5.
+## Reúne o que as salas da Fase 1.1 faziam cada uma por conta própria: cenário ajustado à
+## tela, Spike com área caminhável, aliados seguindo, avisos de interação, diálogos,
+## saídas e transições. As salas novas só descrevem o próprio conteúdo.
+##
+## Como fazer uma sala:
+##   extends SalaBase
+##   func _ready() -> void:
+##       montar("biblioteca", AREA, Vector2(200, 330))        # id do cenário, chão, entrada
+##       adicionar_moeda("bib_moeda_1", p(500, 600))
+##       adicionar_interacao(p(600, 400), "Ler livro", _ler_livro)
+##       adicionar_saida(Rect2(...), "res://cenas/proxima.tscn")
+##
+## Coordenadas: p(x, y) converte um ponto da IMAGEM do cenário para a tela.
+## Controles: setas/WASD andam, Z interage, C (ou Tab) abre o menu da equipe.
+
+const TRANSICAO = preload("res://scripts/exploracao/transicao_combate.gd")
+
+## Folha e altura de cada monstro na exploração.
+const FOLHAS_EQUIPE := {
+	"Spike": ["res://arte/personagens/monstros/spike_sprites", 110.0],
+	"Gordot": ["res://arte/personagens/monstros/gordot_sprites", 125.0],
+	"Thyr": ["res://arte/personagens/monstros/thyr_sprites", 118.0],
+}
+## Distância para pegar moedas só passando por cima.
+const ALCANCE_MOEDA := 34.0
+
+var id_cenario := ""
+var escala := 1.0
+var deslocamento := 0.0
+## Nó com ordenação por Y: personagens, baús e itens (quem está mais abaixo fica na frente).
+var mundo: Node2D
+var jogador: Jogador
+## nome -> Seguidor (Gordot, Thyr...)
+var seguidores := {}
+var hud: HudExploracao
+var dialogo: CaixaDialogo
+var aviso: Label
+var cortina: ColorRect
+## Cada interação: {pos, raio, texto (String ou Callable), acao (Callable), ligada (bool)}
+var interacoes: Array[Dictionary] = []
+## Cada saída: {area (Rect2 na tela), cena, pode (Callable), aviso}
+var saidas: Array[Dictionary] = []
+## Moedas no chão: {item, valor, marca}
+var moedas: Array[Dictionary] = []
+## Contador de bloqueios (diálogo, mensagem, menu, transição).
+var _bloqueios := 0
+var saindo := false
+## Mostra o polígono caminhável e as saídas (para ajustar cenários novos).
+var mostrar_colisao := false
+var autoteste := false
+
+
+# ---------------------------------------------------------------- Montagem
+
+## Monta cenário, Spike, seguidores, HUD e diálogo.
+## area: polígono caminhável em coordenadas da imagem (ou da tela, se em_tela = true).
+func montar(id: String, area: PackedVector2Array, entrada: Vector2, em_tela := false) -> void:
+	autoteste = "--autoteste" in OS.get_cmdline_user_args()
+	RenderingServer.set_default_clear_color(Color(0.04, 0.05, 0.07))
+	id_cenario = id
+	var fundo := Cenarios.montar(self, id)
+	escala = fundo.get_meta("escala")
+	deslocamento = fundo.get_meta("deslocamento")
+
+	mundo = Node2D.new()
+	mundo.y_sort_enabled = true
+	add_child(mundo)
+
+	jogador = Jogador.new()
+	jogador.position = entrada if em_tela else p(entrada.x, entrada.y)
+	jogador.limites = Rect2(0, 0, 1280, 720)
+	var poligono := PackedVector2Array()
+	for ponto in area:
+		poligono.append(ponto if em_tela else p(ponto.x, ponto.y))
+	jogador.area_caminhavel = poligono
+	mundo.add_child(jogador)
+	_criar_seguidores()
+
+	aviso = Label.new()
+	aviso.add_theme_font_size_override("font_size", 20)
+	aviso.add_theme_color_override("font_color", Color.WHITE)
+	aviso.add_theme_color_override("font_outline_color", Color.BLACK)
+	aviso.add_theme_constant_override("outline_size", 5)
+	aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aviso.size = Vector2(520, 30)
+	aviso.z_index = 30
+	aviso.hide()
+	add_child(aviso)
+
+	hud = HudExploracao.new()
+	add_child(hud)
+	dialogo = CaixaDialogo.new()
+	add_child(dialogo)
+
+	var camada := CanvasLayer.new()
+	camada.layer = 50
+	add_child(camada)
+	cortina = ColorRect.new()
+	cortina.color = Color(0, 0, 0, 1)
+	cortina.size = Vector2(1280, 720)
+	cortina.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	camada.add_child(cortina)
+	create_tween().tween_property(cortina, "color:a", 0.0, 0.5)
+	queue_redraw()
+
+
+## Gordot, Thyr... seguem em fila atrás do Spike (cada um segue o anterior).
+func _criar_seguidores() -> void:
+	var anterior: Node2D = jogador
+	var i := 1
+	for nome in Progresso.equipe:
+		if nome == "Spike" or not FOLHAS_EQUIPE.has(nome):
+			continue
+		adicionar_seguidor(nome, anterior, jogador.position + Vector2(-26 * i, -14 * i))
+		anterior = seguidores[nome]
+		i += 1
+
+
+func adicionar_seguidor(nome: String, lider: Node2D, pos: Vector2) -> Seguidor:
+	var s := Seguidor.criar(FOLHAS_EQUIPE[nome][0], FOLHAS_EQUIPE[nome][1], lider)
+	s.position = pos
+	mundo.add_child(s)
+	seguidores[nome] = s
+	return s
+
+
+## Converte um ponto da imagem do cenário para a tela.
+func p(x: float, y: float) -> Vector2:
+	return Vector2(x, y) * escala + Vector2(deslocamento, 0)
+
+
+## Pose parada de um personagem no mundo (NPCs, inimigos antes do combate).
+func pose(folha: String, altura: float, pos: Vector2, animacao := "parado", esquerda := false, quadro := 0) -> AnimatedSprite2D:
+	var apoio := Node2D.new()
+	apoio.position = pos
+	mundo.add_child(apoio)
+	var anim := FolhaSprites.criar(folha, altura, esquerda)
+	if anim == null:
+		return null
+	apoio.add_child(anim)
+	if anim.sprite_frames.has_animation(animacao):
+		if anim.sprite_frames.get_animation_loop(animacao):
+			anim.play(animacao)
+		else:
+			FolhaSprites.posar(anim, animacao, quadro)
+	return anim
+
+
+## Imagem avulsa apoiada no chão (vendedor, animal de carga...). Sem a arte, não cria nada.
+func imagem(caminho: String, altura: float, pos: Vector2, espelhar := false) -> Sprite2D:
+	if not ResourceLoader.exists(caminho):
+		push_warning("Arte não encontrada: %s" % caminho)
+		return null
+	var apoio := Node2D.new()
+	apoio.position = pos
+	mundo.add_child(apoio)
+	var s := Sprite2D.new()
+	s.texture = load(caminho)
+	var esc := altura / s.texture.get_height()
+	s.scale = Vector2(esc, esc)
+	s.flip_h = espelhar
+	s.position = Vector2(0, -altura / 2.0)
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if esc < 1.0 else CanvasItem.TEXTURE_FILTER_NEAREST
+	apoio.add_child(s)
+	return s
+
+
+# ---------------------------------------------------------------- Conteúdo da sala
+
+## Interação com Z. texto pode ser String ou Callable que devolve String ("" = sem interação).
+func adicionar_interacao(pos: Vector2, texto: Variant, acao: Callable, raio := 75.0) -> Dictionary:
+	var i := {"pos": pos, "raio": raio, "texto": texto, "acao": acao, "ligada": true}
+	interacoes.append(i)
+	return i
+
+
+## Saída da sala. pode: Callable que devolve bool (vazio = sempre liberada).
+func adicionar_saida(area: Rect2, cena: String, pode := Callable(), texto_bloqueio := "", marcador := true) -> void:
+	saidas.append({"area": area, "cena": cena, "pode": pode, "aviso": texto_bloqueio})
+	if marcador:
+		_marcador_saida(area.get_center())
+	queue_redraw()
+
+
+## Moeda no chão: é pega só de passar por cima. A marca evita pegar de novo ao voltar.
+func adicionar_moeda(marca: String, pos: Vector2, valor := 5) -> void:
+	if Progresso.tem(marca):
+		return
+	var item := ItemColetavel.criar("res://arte/objetos/moeda_sprites", pos, 20.0)
+	mundo.add_child(item)
+	moedas.append({"item": item, "valor": valor, "marca": marca})
+
+
+## Item no chão pego com Z (equipamentos, consumíveis, pergaminhos).
+func adicionar_item_chao(marca: String, id_item: String, pos: Vector2, altura := 30.0, depois := Callable()) -> void:
+	if Progresso.tem(marca):
+		return
+	var folha := "res://arte/objetos/%s_sprites" % str(CatalogoItens.dados(id_item).get("icone", id_item))
+	var item := ItemColetavel.criar(folha, pos, altura)
+	mundo.add_child(item)
+	# A ação é criada depois da interação para poder desligá-la (lambdas copiam variáveis locais)
+	var interacao := adicionar_interacao(pos, "Pegar " + CatalogoItens.nome(id_item), Callable(), 60.0)
+	interacao.acao = func() -> void:
+		interacao.ligada = false
+		Progresso.marcar(marca)
+		item.coletar()
+		await receber_item(id_item)
+		if depois.is_valid():
+			await depois.call()
+
+
+## Baú: ao abrir dá moedas e itens. conteudo = {"moedas": 20, "itens": ["pocao"]}
+func adicionar_bau(marca: String, pos: Vector2, conteudo: Dictionary) -> Bau:
+	var bau := Bau.criar(pos, Progresso.tem(marca))
+	mundo.add_child(bau)
+	var texto := func() -> String: return "" if bau.aberto else "Abrir baú"
+	var interacao := adicionar_interacao(pos + Vector2(0, 10), texto, Callable(), 80.0)
+	interacao.acao = func() -> void:
+		interacao.ligada = false
+		Progresso.marcar(marca)
+		Sons.tocar("bau_abrir", 0.0, 0.0)
+		bau.abrir()
+		await get_tree().create_timer(0.4).timeout
+		var valor := int(conteudo.get("moedas", 0))
+		if valor > 0:
+			Progresso.ganhar_dinheiro(valor)
+			Sons.tocar("moeda", 0.0, 0.0)
+			await mensagem("+%d moedas!" % valor, 1.2)
+		for id: String in conteudo.get("itens", []):
+			await receber_item(id)
+		if valor == 0 and conteudo.get("itens", []).is_empty():
+			await mensagem("Vazio... os invasores chegaram antes.", 1.4)
+	interacao.ligada = not bau.aberto
+	return bau
+
+
+## Guarda o item no Progresso e avisa o jogador.
+func receber_item(id: String) -> void:
+	Progresso.adicionar_item(id)
+	if CatalogoItens.tipo(id) == "pergaminho":
+		Sons.tocar("pergaminho", 0.0, 0.0)
+		var magia := str(CatalogoItens.dados(id).magia)
+		await mensagem("Magia aprendida: %s!" % magia, 1.8)
+		await mensagem("Equipe as magias no menu [C].", 1.4)
+	elif CatalogoItens.eh_equipamento(id):
+		Sons.tocar("menu_confirmar", 0.0, 0.0)
+		await mensagem("Obteve %s! (%s)" % [CatalogoItens.nome(id), CatalogoItens.texto_bonus(id)], 1.8)
+		if not Progresso.tem("dica_equipamento"):
+			Progresso.marcar("dica_equipamento")
+			await mensagem("Vista equipamentos no menu [C] > Equipamentos.", 1.8)
+	else:
+		Sons.tocar("menu_confirmar", 0.0, 0.0)
+		await mensagem("Obteve %s!" % CatalogoItens.nome(id), 1.4)
+
+
+# ---------------------------------------------------------------- Fluxo
+
+func ocupado() -> bool:
+	return _bloqueios > 0 or saindo or dialogo.aberta
+
+
+func bloquear() -> void:
+	_bloqueios += 1
+	jogador.bloqueado = true
+	aviso.hide()
+
+
+func liberar() -> void:
+	_bloqueios = maxi(0, _bloqueios - 1)
+	if _bloqueios == 0 and not saindo:
+		jogador.bloqueado = false
+
+
+## Diálogo com retratos; bloqueia o grupo enquanto dura.
+func falar(falas: Array) -> void:
+	bloquear()
+	for s: Seguidor in seguidores.values():
+		s.parado = true
+	await dialogo.falar(falas)
+	for s: Seguidor in seguidores.values():
+		s.parado = false
+	liberar()
+
+
+## Texto curto acima do Spike.
+func mensagem(texto: String, duracao := 1.5) -> void:
+	bloquear()
+	_mostrar_aviso(texto)
+	await get_tree().create_timer(duracao).timeout
+	aviso.hide()
+	liberar()
+
+
+func _mostrar_aviso(texto: String) -> void:
+	aviso.text = texto
+	aviso.position = jogador.position + Vector2(-260, -150)
+	aviso.show()
+
+
+## Escurece a tela e troca de cena.
+func ir_para(cena: String) -> void:
+	if saindo:
+		return
+	saindo = true
+	jogador.bloqueado = true
+	aviso.hide()
+	var t := create_tween()
+	t.tween_property(cortina, "color:a", 1.0, 0.45)
+	await t.finished
+	get_tree().change_scene_to_file(cena)
+
+
+## Transição de batalha (a mesma faixa da Fase 1.1) e abre o combate.
+func iniciar_combate(encontro: String, titulo: String) -> void:
+	saindo = true
+	jogador.bloqueado = true
+	aviso.hide()
+	get_tree().set_meta("encontro", encontro)
+	await TRANSICAO.executar(self, titulo)
+	get_tree().change_scene_to_file("res://cenas/combate.tscn")
+
+
+func _process(_delta: float) -> void:
+	if jogador == null or ocupado():
+		return
+	_pegar_moedas()
+	var i := interacao_proxima()
+	if not i.is_empty():
+		_mostrar_aviso("[Z] " + _texto(i))
+		return
+	for s in saidas:
+		if (s.area as Rect2).has_point(jogador.position):
+			if s.pode.is_valid() and not s.pode.call():
+				_mostrar_aviso(s.aviso)
+			else:
+				ir_para(s.cena)
+			return
+	aviso.hide()
+
+
+func _pegar_moedas() -> void:
+	for m in moedas.duplicate():
+		var item: ItemColetavel = m.item
+		if is_instance_valid(item) and not item.coletado and item.position.distance_to(jogador.position) <= ALCANCE_MOEDA:
+			Progresso.marcar(m.marca)
+			Progresso.ganhar_dinheiro(m.valor)
+			Sons.tocar("moeda", -2.0, 0.1)
+			item.coletar()
+			moedas.erase(m)
+
+
+## A interação ligada mais próxima ao alcance do Spike ({} se nenhuma).
+func interacao_proxima() -> Dictionary:
+	var melhor := {}
+	var menor := INF
+	for i in interacoes:
+		if not i.ligada or _texto(i) == "":
+			continue
+		var d := jogador.position.distance_to(i.pos)
+		if d <= i.raio and d < menor:
+			menor = d
+			melhor = i
+	return melhor
+
+
+func _texto(i: Dictionary) -> String:
+	return str(i.texto.call()) if i.texto is Callable else str(i.texto)
+
+
+## Executa uma interação com o grupo parado.
+func interagir(i: Dictionary) -> void:
+	bloquear()
+	aviso.hide()
+	await i.acao.call()
+	liberar()
+
+
+func _unhandled_input(evento: InputEvent) -> void:
+	if jogador == null or ocupado():
+		return
+	if evento.is_action_pressed("confirmar"):
+		var i := interacao_proxima()
+		if not i.is_empty():
+			get_viewport().set_input_as_handled()
+			interagir(i)
+	elif evento.is_action_pressed("menu"):
+		get_viewport().set_input_as_handled()
+		abrir_menu_equipe()
+
+
+func abrir_menu_equipe() -> void:
+	bloquear()
+	Sons.tocar("menu_confirmar", 0.0, 0.0)
+	var menu := MenuEquipe.new()
+	add_child(menu)
+	await menu.fechou
+	liberar()
+
+
+# ---------------------------------------------------------------- Visual auxiliar
+
+## Losango pulsante indicando uma saída.
+func _marcador_saida(pos: Vector2) -> void:
+	var m := Polygon2D.new()
+	m.polygon = PackedVector2Array([Vector2(0, -12), Vector2(9, 0), Vector2(0, 12), Vector2(-9, 0)])
+	m.color = Color(1.0, 0.85, 0.45, 0.8)
+	m.position = pos + Vector2(0, -20)
+	m.z_index = 5
+	add_child(m)
+	var t := create_tween().set_loops()
+	t.tween_property(m, "modulate:a", 0.25, 0.7)
+	t.tween_property(m, "modulate:a", 1.0, 0.7)
+
+
+func _draw() -> void:
+	if not mostrar_colisao or jogador == null:
+		return
+	var pontos := jogador.area_caminhavel.duplicate()
+	if not pontos.is_empty():
+		pontos.append(pontos[0])
+		draw_polyline(pontos, Color.GREEN, 2.0)
+	for s in saidas:
+		draw_rect(s.area, Color(0, 1, 1, 0.3))
+	for i in interacoes:
+		draw_circle(i.pos, 5.0, Color.YELLOW)
+
+
+## Teste automático: passa por todas as interações ligadas e atravessa a primeira saída.
+## Quem chama (testes/teste_fluxo.gd) avança os diálogos.
+func percorrer_automatico() -> void:
+	for m in moedas.duplicate():
+		if is_instance_valid(m.item):
+			jogador.position = m.item.position
+			await get_tree().process_frame
+			await get_tree().process_frame
+	var feitas := 0
+	while feitas < 30:
+		while ocupado() and not saindo:
+			await get_tree().process_frame
+		if saindo:
+			return
+		var proxima := {}
+		for i in interacoes:
+			# Cada interação (com o mesmo texto) no máximo 5 vezes: a estante secreta precisa de 5
+			if i.ligada and _texto(i) != "" and int(i.get("vezes_" + _texto(i), 0)) < 5:
+				proxima = i
+				break
+		if proxima.is_empty():
+			break
+		jogador.position = proxima.pos
+		var chave := "vezes_" + _texto(proxima)
+		proxima[chave] = int(proxima.get(chave, 0)) + 1
+		print("  interação: ", _texto(proxima))
+		await interagir(proxima)
+		feitas += 1
+		await get_tree().process_frame
+	for s in saidas:
+		if not s.pode.is_valid() or s.pode.call():
+			print("  saída -> ", s.cena)
+			jogador.position = s.area.get_center()
+			return
+	print("  NENHUMA SAÍDA LIBERADA")

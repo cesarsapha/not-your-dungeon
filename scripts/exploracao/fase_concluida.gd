@@ -1,36 +1,78 @@
 extends Node2D
-## Fim da Fase 1.1 ("A invasão começa"), conforme o GDD: depois de libertar o Gordot,
-## Spike e Gordot seguem juntos para a próxima área (Fase 1.2, ainda em desenvolvimento).
-## Mostra o resumo da fase; Z volta para a tela inicial.
+## Tela de conclusão. Usada em dois momentos (metadado "fase_concluida" da SceneTree):
+##   "1.1"        fim da Fase 1.1 ("A invasão começa"): Z segue para a Fase 1.2.
+##   "masmorra_1" fim da Fase 1.5 e da primeira masmorra: fim da demonstração; Z volta à
+##                tela inicial e começa um jogo novo (limpa o progresso).
+## Mostra o resumo e os monstros da equipe em pose de vitória.
 ##
 ## Teste automático: Godot --path . res://cenas/fase_concluida.tscn -- --autoteste
 
-const CENARIO := "res://arte/cenarios/masmorra_1/sala_resgate.png"
 const TELA_INICIAL := "res://cenas/tela_inicial.tscn"
+
+const TELAS := {
+	"1.1": {
+		"cenario": "res://arte/cenarios/masmorra_1/sala_resgate.png",
+		"titulo": "FASE 1.1 CONCLUÍDA",
+		"subtitulo": "Masmorra 1 — Abismo de Cristais  •  A invasão começa",
+		"resumo": "Picareta encontrada no corredor\nInvasão descoberta na formação de cristais\nMercenários derrotados\nGordot resgatado e recrutado para o grupo",
+		"proxima": "Próxima: Fase 1.2 — Riquezas e armamentos",
+		"dica": "Pressione Z para continuar",
+		"cena": "res://cenas/corredor_estreito.tscn",
+	},
+	"masmorra_1": {
+		"cenario": "res://arte/cenarios/masmorra_1/sala_final.png",
+		"titulo": "ABISMO DE CRISTAIS DEFENDIDO",
+		"subtitulo": "Masmorra 1 concluída  •  Fim da demonstração",
+		"resumo": "",
+		"proxima": "Próxima masmorra: Cripta Infernal (em desenvolvimento)",
+		"dica": "Pressione Z para voltar à tela inicial",
+		"cena": TELA_INICIAL,
+	},
+}
 
 var cortina: ColorRect
 var pronto := false
 var saindo := false
+var tela := {}
+var id_tela := "1.1"
 
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color(0.04, 0.05, 0.07))
+	id_tela = str(get_tree().get_meta("fase_concluida", "1.1"))
+	tela = TELAS.get(id_tela, TELAS["1.1"]).duplicate()
+	if id_tela == "masmorra_1":
+		tela.resumo = _resumo_masmorra()
 	_montar_fundo()
 	_montar_personagens()
 	_montar_textos()
 	_montar_cortina()
+	if id_tela == "masmorra_1":
+		Sons.tocar_musica("sala_do_trono", 1.0)
 	var t := create_tween()
 	t.tween_property(cortina, "color:a", 0.0, 0.8)
 	await t.finished
 	pronto = true
 	if "--autoteste" in OS.get_cmdline_user_args():
-		print("FASE 1.1 CONCLUÍDA: tela exibida")
+		print("TELA DE CONCLUSÃO (%s): exibida" % id_tela)
+		if get_tree().get_meta("teste_fluxo", false):
+			return
 		get_tree().quit()
+
+
+func _resumo_masmorra() -> String:
+	var linhas: Array[String] = [
+		"Equipe: %s" % ", ".join(Progresso.equipe),
+		"Magias aprendidas: %d   •   Moedas: %d" % [Progresso.grimorio.size(), Progresso.dinheiro],
+		"Magos saqueadores derrotados na biblioteca",
+		"Mercenário Líder derrotado na câmara principal",
+	]
+	return "\n".join(linhas)
 
 
 func _montar_fundo() -> void:
 	var fundo := Sprite2D.new()
-	fundo.texture = load(CENARIO)
+	fundo.texture = load(tela.cenario)
 	fundo.centered = false
 	var escala := 720.0 / fundo.texture.get_height()
 	fundo.scale = Vector2(escala, escala)
@@ -39,15 +81,25 @@ func _montar_fundo() -> void:
 	add_child(fundo)
 
 
-## Spike e Gordot lado a lado, na pose de vitória das folhas de combate.
+## Os monstros da equipe lado a lado, na pose de vitória das folhas de combate.
 func _montar_personagens() -> void:
-	var dados := [
-		["res://arte/personagens/monstros/spike_sprites", 150.0, Vector2(560, 300)],
-		["res://arte/personagens/monstros/gordot_sprites", 160.0, Vector2(730, 300)],
-	]
-	for d in dados:
+	var folhas := {
+		"Spike": ["res://arte/personagens/monstros/spike_sprites", 150.0],
+		"Gordot": ["res://arte/personagens/monstros/gordot_sprites", 160.0],
+		"Thyr": ["res://arte/personagens/monstros/thyr_sprites", 155.0],
+	}
+	var nomes: Array[String] = []
+	for nome in Progresso.equipe:
+		if folhas.has(nome):
+			nomes.append(nome)
+	if nomes.size() < 2 and id_tela == "1.1":
+		nomes.assign(["Spike", "Gordot"])     # aberta direto (teste): a dupla da Fase 1.1
+	var espaco := 170.0
+	var inicio := 640.0 - espaco * (nomes.size() - 1) / 2.0
+	for i in nomes.size():
+		var d: Array = folhas[nomes[i]]
 		var no := Node2D.new()
-		no.position = d[2]
+		no.position = Vector2(inicio + i * espaco, 300)
 		var anim := FolhaSprites.criar(d[0], d[1])
 		no.add_child(anim)
 		add_child(no)
@@ -57,12 +109,11 @@ func _montar_personagens() -> void:
 func _montar_textos() -> void:
 	var camada := CanvasLayer.new()
 	add_child(camada)
-	_texto(camada, "FASE 1.1 CONCLUÍDA", 330, 54, Color(1.0, 0.84, 0.45), 12)
-	_texto(camada, "Masmorra 1 — Abismo de Cristais  •  A invasão começa", 400, 24, Color(0.82, 0.78, 0.72), 6)
-	var resumo := "Picareta encontrada no corredor\nInvasão descoberta na formação de cristais\nMercenários derrotados\nGordot resgatado e recrutado para o grupo"
-	_texto(camada, resumo, 455, 21, Color(0.88, 0.88, 0.85), 6)
-	_texto(camada, "Próxima: Fase 1.2 — Riquezas e armamentos (em desenvolvimento)", 590, 19, Color(0.6, 0.8, 0.95), 6)
-	var dica := _texto(camada, "Pressione Z para voltar à tela inicial", 650, 19, Color(0.72, 0.7, 0.66), 6)
+	_texto(camada, tela.titulo, 330, 54, Color(1.0, 0.84, 0.45), 12)
+	_texto(camada, tela.subtitulo, 400, 24, Color(0.82, 0.78, 0.72), 6)
+	_texto(camada, tela.resumo, 455, 21, Color(0.88, 0.88, 0.85), 6)
+	_texto(camada, tela.proxima, 590, 19, Color(0.6, 0.8, 0.95), 6)
+	var dica := _texto(camada, tela.dica, 650, 19, Color(0.72, 0.7, 0.66), 6)
 	var t := create_tween().set_loops()
 	t.tween_property(dica, "modulate:a", 0.35, 0.8)
 	t.tween_property(dica, "modulate:a", 1.0, 0.8)
@@ -96,11 +147,23 @@ func _montar_cortina() -> void:
 func _unhandled_input(evento: InputEvent) -> void:
 	if not pronto or saindo or not evento.is_action_pressed("confirmar"):
 		return
+	continuar()
+
+
+## Segue para a próxima fase ou, no fim da masmorra, volta à tela inicial com jogo novo.
+func continuar() -> void:
 	saindo = true
 	var t := create_tween()
 	t.tween_property(cortina, "color:a", 1.0, 0.6)
 	await t.finished
-	# Jogo novo na próxima vez: limpa o progresso desta sessão
-	for chave in get_tree().get_meta_list():
-		get_tree().remove_meta(chave)
-	get_tree().change_scene_to_file(TELA_INICIAL)
+	get_tree().remove_meta("fase_concluida")
+	if tela.cena == TELA_INICIAL:
+		# Jogo novo na próxima vez: limpa o progresso desta sessão
+		var teste: bool = get_tree().get_meta("teste_fluxo", false)
+		for chave in get_tree().get_meta_list():
+			get_tree().remove_meta(chave)
+		if teste:
+			get_tree().set_meta("teste_fluxo", true)
+		Progresso.reiniciar()
+		Sons.parar_musica(0.5)
+	get_tree().change_scene_to_file(tela.cena)

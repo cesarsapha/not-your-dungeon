@@ -253,4 +253,6 @@ func _confirmar() -> void:
 func _novo_jogo() -> void:
 	for chave in get_tree().get_meta_list():
 		get_tree().remove_meta(chave)
+	# Zera dinheiro, itens, equipamentos, magias e equipe (Fases 1.2 a 1.5)
+	Progresso.reiniciar()
 	get_tree().change_scene_to_file(PRIMEIRA_CENA)
