@@ -1,7 +1,6 @@
-# Normaliza finais de linha dos arquivos de texto
+
 * text=auto eol=lf
 
-# Arquivos binários (arte, áudio, documentos) — o git não tenta fazer merge
 *.png binary
 *.jpg binary
 *.jpeg binary
