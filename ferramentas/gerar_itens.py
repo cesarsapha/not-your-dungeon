@@ -1,20 +1,4 @@
-"""Gera as artes e os sprites dos itens coletáveis: picaretas, a chave das correntes e o cristal dourado.
 
-Picaretas: recortadas da picareta desenhada pela equipe (arte/sprites_originais/assets_cenario_2.png).
-A versão de ferro é a original; as outras trocam só a cor da cabeça (aço, ouro e cristal),
-para as próximas fases/masmorras.
-
-Chave: pixel art desenhada aqui na mesma grade de pixel dos assets (1 pixel da arte = 4 da imagem),
-com contorno escuro e luz de cima/esquerda.
-
-Saídas em arte/objetos/:
-    <item>.png                ícone parado (fundo transparente)
-    <item>_sprites.png/.json  animações "chao" (flutuando com brilho) e "coleta" (sobe e some)
-    itens_previa.png          todos os itens e quadros, para conferir
-
-Uso (na raiz do repositório):
-    python ferramentas/gerar_itens.py
-"""
 import json
 from collections import deque
 from pathlib import Path
