@@ -25,7 +25,6 @@ MATERIAIS = {
 }
 
 
-# ------------------------------------------------------------------ utilidades
 def tirar_fundo(rgb, fundo, tolerancia=30):
     """Fundo ligado às bordas vira transparente."""
     h, w, _ = rgb.shape
