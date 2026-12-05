@@ -1,14 +1,4 @@
-"""Gera os efeitos sonoros do jogo em audio/sfx/ (WAV 16-bit, 44.1 kHz, mono).
 
-Todos os sons são sintetizados aqui mesmo (sem arquivos de terceiros), então não há
-problema de licença. A ideia é ter som no jogo já; quando a equipe gravar ou escolher
-sons definitivos, basta substituir o .wav com o MESMO nome (o jogo procura pelo nome).
-
-Uso:  python ferramentas/gerar_sfx.py            (gera todos)
-      python ferramentas/gerar_sfx.py passo combo (gera só os indicados; prefixo vale)
-
-Requer numpy.
-"""
 import sys
 import wave
 from pathlib import Path
@@ -113,8 +103,6 @@ def salvar(nome, x, volume=0.85):
         w.writeframes((x * 32767).astype("<i2").tobytes())
     print(f"  {nome}.wav  ({len(x) / TAXA:.2f}s)")
 
-
-# ------------------------------------------------------------------ interface
 
 def menu_mover():
     d = 0.045
