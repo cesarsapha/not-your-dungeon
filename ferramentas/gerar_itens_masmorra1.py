@@ -1,25 +1,4 @@
-"""Gera a arte simples das Fases 1.2 a 1.5: moedas, pergaminhos, baús e ícones dos itens.
 
-Segue o mesmo padrão de ferramentas/gerar_itens.py (que gerou picaretas, chave e cristal):
-  - pixel art na grade de 1 pixel da arte = 4 pixels da imagem (PX = 4);
-  - contorno escuro (18, 12, 10) e luz vindo de cima/esquerda;
-  - folhas "<item>_sprites.png/.json" com as animações "chao" e "coleta",
-    lidas pelo ItemColetavel da Godot.
-
-Baús: recortados da folha de assets da equipe (arte/sprites_originais/assets_cenario_2.png).
-Moeda, pergaminhos e ícones: desenhados aqui a partir de grades de caracteres (fácil de editar).
-
-Saídas:
-    arte/objetos/moeda(.png / _sprites.png / _sprites.json)
-    arte/objetos/pergaminho_<cor>(.png / _sprites...)
-    arte/objetos/bau_fechado.png, arte/objetos/bau_aberto.png
-    arte/objetos/<id_do_item>(.png / _sprites...)   equipamentos e consumíveis no chão
-    arte/ui/icones/<id_do_item>.png    (ícones 64x64 do menu da equipe e da loja)
-    arte/objetos/itens_masmorra1_previa.png
-
-Uso (na raiz do repositório):
-    python ferramentas/gerar_itens_masmorra1.py
-"""
 import json
 from pathlib import Path
 
