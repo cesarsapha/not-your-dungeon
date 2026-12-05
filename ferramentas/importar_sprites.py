@@ -1,22 +1,4 @@
-"""Importa as folhas de sprites desenhadas pela equipe (documento sprites.docx).
 
-As folhas originais ficam em arte/sprites_originais/ (fonte; a Godot não importa).
-Cada folha de personagem é uma grade uniforme de 3 colunas x 4 linhas:
-
-    <nome>_combate1.png   guarda, atacar, habilidade/combo, magia e item
-    <nome>_combate2.png   defender, dano, stagger, derrota e vitória
-    <nome>_exploracao.png andar de frente, costas e lado, interação, alerta e retrato
-
-O script:
-  1. apaga os títulos escritos sobre algumas folhas ("Row 1 — Defender"...)
-  2. troca o fundo azul-escuro de cada quadro por transparência (o desenho não muda)
-  3. reorganiza os quadros numa folha só por personagem, uma animação por linha,
-     com um .json dizendo quadros, fps e posição do pé (lido pelo jogo)
-  4. salva a pose parada de cada um (usada no GDD e como imagem estática)
-
-Uso (na raiz do repositório):
-    python ferramentas/importar_sprites.py
-"""
 import json
 from collections import deque
 from pathlib import Path
@@ -266,7 +248,6 @@ def salvar_previa(nome, folha, meta):
     img.save(PREVIAS / f"{nome}_folha.png")
 
 
-# ------------------------------------------------------------------ NPCs e cenário
 def importar_npcs():
     NPCS.mkdir(parents=True, exist_ok=True)
     # Vendedor (kobold mercante): grade 2x2 -> parado, oferecendo, alerta, retrato
