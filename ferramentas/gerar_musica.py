@@ -1,18 +1,4 @@
-"""Gera a trilha sonora do jogo em audio/musica/ (WAV 16-bit, 22.05 kHz, mono).
 
-Cada faixa é composta aqui (notas escritas no código) e sintetizada, sem arquivos de
-terceiros. As faixas emendam sem corte: o final "dá a volta" no começo e o WAV leva o
-ponto de loop (chunk "smpl"), que a Godot lê sozinha na importação.
-
-A Godot comprime o WAV (QOA) ao importar, então o jogo exportado fica leve. Quando a
-equipe tiver as músicas definitivas, substitua o arquivo mantendo o nome (pode ser .ogg;
-nesse caso marque Loop na aba Import e ajuste a extensão em scripts/comum/sons.gd).
-
-Uso:  python ferramentas/gerar_musica.py              (gera todas)
-      python ferramentas/gerar_musica.py combate      (só a indicada)
-
-Requer numpy.
-"""
 import struct
 import sys
 from pathlib import Path
@@ -216,10 +202,7 @@ def fagote(f, dur):
     return aditivo(f, dur, h, 0.004, 5.5) * env(dur, 0.02, 0.5, 0.55, 0.05) * 0.3
 
 
-# ------------------------------------------------------------------ montagem
-
 class Faixa:
-    """Buffer circular: o que passa do fim volta no começo (loop sem emenda)."""
 
     def __init__(self, bpm, compassos, tempos=4):
         self.batida = 60.0 / bpm
@@ -272,7 +255,6 @@ def salvar(nome, x, volume=0.8):
 # ------------------------------------------------------------------ faixas
 
 def sala_do_trono():
-    """Ré menor, lenta e solene: o salão do Imperador Zork."""
     f = Faixa(bpm=84, compassos=16)
     # (acorde do órgão, baixo, notas do arpejo)
     harmonia = [
@@ -335,7 +317,7 @@ def sala_do_trono():
 
 
 def combate():
-    """Lá menor, 150 BPM: batalha contra os mercenários."""
+    
     f = Faixa(bpm=150, compassos=24)
     secao_a = [("A", "Am"), ("A", "Am"), ("F", "F"), ("G", "G"),
                ("A", "Am"), ("A", "Am"), ("F", "F"), ("E", "E")]
@@ -409,7 +391,7 @@ def combate():
 
 
 def tela_inicial():
-    """Ré menor, 70 BPM: tema do menu principal, misterioso e solene (vozes e sinos de cristal)."""
+   
     f = Faixa(bpm=70, compassos=16)
     harmonia = [("Dm", "D2"), ("Bb", "Bb1"), ("Gm", "G1"), ("A", "A1"),
                 ("Dm", "D2"), ("F", "F1"), ("Gm", "G1"), ("A", "A1"),
@@ -447,7 +429,7 @@ def tela_inicial():
 
 
 def masmorra():
-    """Lá menor (dórico), 64 BPM: exploração das salas — eco de caverna, gotas e um tema distante."""
+
     f = Faixa(bpm=64, compassos=24)
     graus = [("A1", ["A2", "E3"]), ("A1", ["A2", "E3"]), ("G1", ["G2", "D3"]), ("F1", ["F2", "C3"]),
              ("A1", ["A2", "E3"]), ("D2", ["D3", "A3"]), ("G1", ["G2", "D3"]), ("E1", ["E2", "B2"])] * 2
@@ -488,7 +470,7 @@ def masmorra():
 
 
 def misterio():
-    """Mi frígio, 76 BPM: biblioteca saqueada e prisões — cravo inquieto sobre órgão grave."""
+   
     f = Faixa(bpm=76, compassos=16)
     graus = [("E2", ["E3", "G3", "B3"]), ("F2", ["F3", "A3", "C4"]), ("E2", ["E3", "G3", "B3"]), ("D2", ["D3", "F3", "A3"]),
              ("C2", ["C3", "E3", "G3"]), ("F2", ["F3", "A3", "C4"]), ("E2", ["E3", "G#3", "B3"]), ("E2", ["E3", "G#3", "B3"])] * 2
@@ -519,7 +501,7 @@ def misterio():
 
 
 def chefe():
-    """Ré menor, 168 BPM: confronto final com o Mercenário Líder — mais pesado que o combate comum."""
+
     f = Faixa(bpm=168, compassos=24)
     sec_a = ["Dm", "Dm", "Bb", "C", "Dm", "Dm", "Gm", "A"]
     sec_b = ["Gm", "Gm", "Dm", "Dm", "Bb", "C", "A", "A"]
@@ -573,7 +555,7 @@ def chefe():
 
 
 def kobolds():
-    """Fá maior, 116 BPM: a sala dos comerciantes kobolds e a loja — saltitante e meio atrapalhada."""
+
     f = Faixa(bpm=116, compassos=16)
     graus = ["F", "F", "C7", "F", "Bb", "F", "C7", "F", "Dm", "Gm", "C7", "F", "Bb", "C7", "F", "C7"]
     acordes = {"F": ["F3", "A3", "C4"], "C7": ["E3", "G3", "Bb3"], "Bb": ["F3", "Bb3", "D4"],
@@ -617,7 +599,7 @@ def kobolds():
 
 
 def conclusao():
-    """Dó maior, 100 BPM: fanfarra da fase concluída — trompas, cordas e tímpanos."""
+    
     f = Faixa(bpm=100, compassos=12)
     graus = ["C", "C", "F", "C", "Am", "F", "G", "G", "F", "G", "C", "G7"]
     acordes = {"C": ["C4", "E4", "G4"], "F": ["C4", "F4", "A4"], "G": ["B3", "D4", "G4"],
@@ -663,7 +645,7 @@ def conclusao():
 
 
 def tensao():
-    """Lá menor, 96 BPM: perigo à vista (antes do resgate, depois da emboscada, a sala final)."""
+   
     f = Faixa(bpm=96, compassos=12)
     graus = ["Am", "Am", "Bb", "Am", "Dm", "Dm", "E", "E", "F", "F", "E", "E"]
     acordes = {"Am": ["A3", "C4", "E4"], "Bb": ["Bb3", "D4", "F4"], "Dm": ["A3", "D4", "F4"],
