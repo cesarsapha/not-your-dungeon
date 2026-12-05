@@ -1,15 +1,4 @@
-"""Gera o cenário PROVISÓRIO genérico usado pelas salas que ainda não têm arte definitiva
-(biblioteca e cela do Thyr). É montado com os tiles da folha de assets da equipe
-(arte/sprites_originais/assets_cenario_1.png): piso de pedra, parede de tijolos, arcos e tochas.
 
-Mesmo tamanho dos cenários definitivos (1200 x 896), para a Godot usar a mesma conversão
-de coordenadas. As salas desenham por cima os detalhes próprios (estantes, celas...).
-
-Saída: arte/cenarios/masmorra_1/provisorios/sala_provisoria.png
-
-Uso (na raiz do repositório):
-    python ferramentas/gerar_cenario_provisorio.py
-"""
 from pathlib import Path
 
 import numpy as np
